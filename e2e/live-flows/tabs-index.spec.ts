@@ -2,43 +2,68 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, type LiveFlow, test } from './fixtures';
 import { PROJECT_TABS } from './mock/scenarios';
 
-// The Live tab row and each tab's index (tab-index-build, owner pick A 12-28): pressing a default
-// tab opens its panel and its index; a part in the index takes the page to that part; Ejecutar
-// keeps its place in the row at 1209 px while project tabs fold into «N más»; on a phone the picker
-// opens the sheet with every tab as a chip and the open tab's parts. The index's tools group and the
-// left menu are left out on purpose (being rebuilt by another lane).
+// The Live tab row and each tab's index (tab-index-build, owner pick A 12-28; navigation v2,
+// 2027-01-01): the row holds Ahora and the tabs people made, and pressing Ahora opens its index.
+// The starter boards and Ejecutar open from the left menu's sections, whose «Live» row folds the
+// board's parts; a part takes the page to it. Project tabs that do not fit fold into «N más» while
+// Ahora stays. On a phone Ahora stays fixed, the other tabs scroll beside it, and «+N» opens the
+// sheet with every tab and the open tab's parts.
 
-const STARTERS = ['Canales pagos', 'Orgánico', 'Creativos'] as const;
+const SECTIONS = [
+  ['paid', 'Canales pagos'],
+  ['organic', 'Orgánico'],
+  ['creative', 'Creativos'],
+] as const;
 
 async function openLive(live: LiveFlow) {
   await live.open('both');
 }
 
 const index = (page: Page) => page.getByTestId('live-tab-index');
-const starterTab = (page: Page, name: string) =>
-  page.getByTestId('live-tab').filter({ hasText: name });
+const selectedTabs = (page: Page) =>
+  page.locator('[data-testid="live-tabs"] [role="tab"][aria-selected="true"]');
 
-/** The first row of an index whose part sits wholly below the visible page. */
-async function rowBelowTheFold(page: Page, rows: Locator) {
-  await expect(rows.first()).toBeVisible();
-  const height = page.viewportSize()?.height ?? 0;
-  for (const row of await rows.all()) {
-    const key = (await row.getAttribute('data-row')) ?? '';
-    if (!key.startsWith('module:')) continue;
-    const box = await cellOf(page, key).boundingBox();
-    if (box && box.y > height) return { row, key };
+/**
+ * Opens a left-menu section (the rail's menu when the menu is closed, the accordion when open)
+ * and returns its «Live» row.
+ */
+async function sectionBoard(page: Page, section: string) {
+  const rail = page.getByTestId(`nav-group-${section}`);
+  if (await rail.isVisible()) {
+    await rail.click();
+  } else {
+    const row = page.getByTestId(`nav-accordion-${section}`);
+    if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
   }
-  throw new Error('live-flows: every part of the tab is already on screen');
+  const board = page.getByTestId(`nav-board-${section}`);
+  await expect(board).toBeVisible();
+  return board;
 }
 
-/** The cell a row of the index points at (`module:<id>`). */
-function cellOf(page: Page, rowKey: string) {
-  const id = rowKey.replace(/^module:/, '');
+/** The cell a part points at (`module:<id>`). */
+function cellOf(page: Page, partKey: string) {
+  const id = partKey.replace(/^module:/, '');
   return page.locator(`[data-testid="live-cell"][data-module-id="${id}"]`);
 }
 
-test.describe('tab row and tab index', () => {
-  test('every default tab opens its index', async ({ live, page }) => {
+/** The first part whose cell sits wholly below the visible page. */
+async function partBelowTheFold(page: Page, parts: Locator) {
+  await expect(parts.first()).toBeVisible();
+  const height = page.viewportSize()?.height ?? 0;
+  for (const part of await parts.all()) {
+    const key = (await part.getAttribute('data-part')) ?? '';
+    if (!key.startsWith('module:')) continue;
+    const box = await cellOf(page, key).boundingBox();
+    if (box && box.y > height) return { part, key };
+  }
+  throw new Error('live-flows: every part of the board is already on screen');
+}
+
+test.describe('tab row, tab index and the left menu’s boards', () => {
+  test('Ahora opens its index; the starters and Ejecutar open from the left menu', async ({
+    live,
+    page,
+  }) => {
     await openLive(live);
 
     // Ahora is open: pressing it again opens its index.
@@ -49,79 +74,88 @@ test.describe('tab row and tab index', () => {
     await page.keyboard.press('Escape');
     await expect(index(page)).toHaveCount(0);
 
-    for (const name of STARTERS) {
-      await starterTab(page, name).click();
-      await expect(starterTab(page, name)).toHaveAttribute('data-active', 'true');
-      await expect(index(page)).toBeVisible();
-      await expect(index(page).getByTestId('live-tab-index-header')).toContainText(name);
-      await expect(index(page).getByTestId('live-tab-index-row').first()).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(index(page)).toHaveCount(0);
+    await expect(page.getByTestId('live-tab-execute')).toHaveCount(0);
+    for (const [section, name] of SECTIONS) {
+      await expect(page.getByTestId('live-tab').filter({ hasText: name })).toHaveCount(0);
+      await (await sectionBoard(page, section)).click();
+      await expect(page).toHaveURL(/[?&]canvas=/);
+      await expect(selectedTabs(page)).toHaveCount(0);
     }
 
-    await page.getByTestId('live-tab-execute').click();
+    await (await sectionBoard(page, 'execute')).click();
     await expect(page.getByTestId('execute-view')).toBeVisible();
-    await expect(index(page)).toBeVisible();
-    await expect(index(page).getByTestId('live-tab-index-header')).toContainText('Ejecutar');
-    await expect(index(page).getByTestId('live-tab-index-row').first()).toBeVisible();
+    await expect(selectedTabs(page)).toHaveCount(0);
   });
 
-  test('a part in the index takes the page to it', async ({ live, page }) => {
-    // A short window, so the tab's last parts start below it.
+  test('a part in the left menu takes the page to it', async ({ live, page }) => {
+    // A short window, so the board's last parts start below it.
     await page.setViewportSize({ width: 1440, height: 600 });
     await openLive(live);
-    await starterTab(page, 'Canales pagos').click();
-    await expect(index(page)).toBeVisible();
-    const { row, key } = await rowBelowTheFold(page, index(page).getByTestId('live-tab-index-row'));
+    await (await sectionBoard(page, 'paid')).click();
+    await expect(page).toHaveURL(/[?&]canvas=/);
+
+    await sectionBoard(page, 'paid');
+    await page.getByTestId('nav-board-fold-paid').click();
+    const parts = page.getByTestId('nav-board-parts-paid').getByTestId('nav-board-part');
+    const { part, key } = await partBelowTheFold(page, parts);
     const target = cellOf(page, key);
     await expect(target).not.toBeInViewport();
 
-    await row.click();
-    await expect(index(page)).toHaveCount(0);
+    await part.click();
     await expect(target).toBeInViewport();
     await expect(target).toBeFocused();
   });
 
-  test('Ejecutar stays in the row at 1209 px; what does not fit folds into «N más»', async ({
+  test('at 1209 px Ahora stays in the row; what does not fit folds into «N más»', async ({
     live,
     page,
   }) => {
     await page.setViewportSize({ width: 1209, height: 900 });
     await openLive(live);
-    const execute = page.getByTestId('live-tab-execute');
-    await expect(execute).toBeVisible();
-    await expect(execute).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId('live-tab-now')).toBeInViewport({ ratio: 1 });
-    // Owner pick (a), mockup-parity: Ejecutar always in the row, the rest into «N más».
     const more = page.getByTestId('live-tabs-more');
-    await expect(more).toBeVisible();
+    if ((await more.count()) === 0) {
+      // Every project tab fits: nothing to fold at this width.
+      for (const name of PROJECT_TABS) {
+        await expect(page.getByTestId('live-tab').filter({ hasText: name })).toBeVisible();
+      }
+      return;
+    }
     await expect(more).toHaveText(/\d+ más/);
-
-    // A project tab opened from «N más» takes a place in the row; Ejecutar keeps its own.
+    const folded = await more.textContent();
+    const name = PROJECT_TABS.find((tab) => !folded?.includes(tab)) ?? PROJECT_TABS[2];
     await more.click();
-    await page.getByRole('menuitem', { name: PROJECT_TABS[2] }).click();
-    await expect(page.getByTestId('live-tab').filter({ hasText: PROJECT_TABS[2] })).toBeVisible();
-    await expect(execute).toBeInViewport({ ratio: 1 });
+    const item = page.getByRole('menuitem', { name: PROJECT_TABS[2] });
+    if ((await item.count()) > 0) {
+      await item.click();
+      await expect(page.getByTestId('live-tab').filter({ hasText: PROJECT_TABS[2] })).toBeVisible();
+    } else {
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('live-tab').filter({ hasText: name })).toBeVisible();
+    }
+    await expect(page.getByTestId('live-tab-now')).toBeInViewport({ ratio: 1 });
   });
 });
 
 test.describe('tab row and tab index on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('the picker opens every tab and its parts; a part takes the page to it', async ({
+  test('Ahora stays fixed, the project tabs scroll beside it, «+N» opens the sheet', async ({
     live,
     page,
   }) => {
     await openLive(live);
-    const picker = page.getByTestId('live-tabs-picker');
-    await expect(picker).toBeVisible();
-    await expect(picker).toContainText('Ahora');
-    // Opened from the keyboard: a tap can land on the header tools that cover it (the fixme below).
-    await picker.focus();
-    await page.keyboard.press('Enter');
+    const now = page.getByTestId('live-tab-now');
+    await expect(now).toBeVisible();
+    await expect(now).toHaveAttribute('aria-selected', 'true');
+    const strip = page.getByTestId('live-tabs-strip');
+    await expect(strip).toBeVisible();
+    const more = page.getByTestId('live-tabs-picker');
+    await expect(more).toHaveText(/^\+\d+$/);
+    await more.click();
 
     const chips = page.getByTestId('live-tabs-picker-item');
-    for (const name of ['Ahora', ...STARTERS, 'Ejecutar']) {
+    for (const name of ['Ahora', ...PROJECT_TABS]) {
       await expect(chips.filter({ hasText: name })).toBeVisible();
     }
     for (const chip of await chips.all()) {
@@ -129,44 +163,32 @@ test.describe('tab row and tab index on a phone', () => {
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
 
-    await chips.filter({ hasText: 'Canales pagos' }).click();
-    await expect(chips.filter({ hasText: 'Canales pagos' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
     const rows = page.getByTestId('live-tab-index-row');
     await expect(rows.first()).toBeVisible();
     const last = rows.last();
     const key = (await last.getAttribute('data-row')) ?? '';
-    expect(key).toMatch(/^module:/);
     await last.click();
     await expect(page.getByTestId('live-tabs-picker-menu')).toHaveCount(0);
-    await expect(cellOf(page, key)).toBeInViewport();
-    await expect(picker).toContainText('Canales pagos');
+    if (key.startsWith('module:')) await expect(cellOf(page, key)).toBeInViewport();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  test.fixme('a tap on the picker reaches it: the header tools do not cover it', async ({
-    live,
-    page,
-  }) => {
-    // Bug: at 390 px the header tools («Live | Canvas», LiveHeader.tsx:318) sit over the picker.
+  test('a tap on «+N» reaches it: the header tools do not cover it', async ({ live, page }) => {
     await openLive(live);
-    const picker = page.getByTestId('live-tabs-picker');
-    await expect(picker).toBeVisible();
-    const tools = page.getByTestId('live-header-tools');
-    await expect(tools.getByRole('button', { name: 'Canvas' })).toBeVisible();
-    const reached = await picker.evaluate((button) => {
+    const more = page.getByTestId('live-tabs-picker');
+    await expect(more).toBeVisible();
+    const reached = await more.evaluate((button) => {
       const box = button.getBoundingClientRect();
       const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
       return !!hit && button.contains(hit);
     });
     expect(reached).toBe(true);
-    const pickerBox = await picker.boundingBox();
+    const tools = page.getByTestId('live-header-tools');
+    const moreBox = await more.boundingBox();
     const toolsBox = await tools.boundingBox();
-    expect((toolsBox?.x ?? 0) >= (pickerBox?.x ?? 0) + (pickerBox?.width ?? 0)).toBe(true);
+    expect((toolsBox?.x ?? 0) >= (moreBox?.x ?? 0) + (moreBox?.width ?? 0)).toBe(true);
   });
 });

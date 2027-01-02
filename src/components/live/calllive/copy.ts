@@ -2,7 +2,11 @@
 // languages Live ships in, with «tú». Every quote, title and figure on a card arrives from the
 // Backend's reading of the call's own words; only the frame around them is written here.
 
-import { CALL_WORDS_RETAIN_DAYS, type CallWordsRetainDays, callRetentionLabel } from '@continuum/contracts';
+import {
+  CALL_WORDS_RETAIN_DAYS,
+  type CallWordsRetainDays,
+  callRetentionLabel,
+} from '@continuum/contracts';
 import { useLocale } from 'next-intl';
 
 export type CallLiveLocale = 'es' | 'en';
@@ -11,7 +15,8 @@ export function callLiveLocaleOf(locale: string | null | undefined): CallLiveLoc
   return locale?.toLowerCase().startsWith('es') ? 'es' : 'en';
 }
 
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many.replace('#', String(n)));
+const plural = (n: number, one: string, many: string) =>
+  n === 1 ? one : many.replace('#', String(n));
 // The brand's retention in its setting's own words (3 meses, not 90 días), when it is one of them.
 const keptFor = (days: number, lang: 'es' | 'en') =>
   (CALL_WORDS_RETAIN_DAYS as readonly number[]).includes(days)
@@ -21,11 +26,15 @@ const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(
 
 const ES = {
   locale: 'es' as CallLiveLocale,
-  // 1a — the button
+  // 1a — the row of "…" (navigation v2: it left the bar)
   listen: 'Escuchar llamada',
   listenTip:
     'Live oye la llamada y propone tarjetas en este tablero. Nada cambia hasta que alguien las aprueba.',
   listenRole: 'Escuchar una llamada es de un operador o un admin.',
+  // While a call is live on the brand: the red row's pill and line, and "…"'s dot for a reader.
+  livePill: 'EN VIVO',
+  liveSince: (title: string, minutes: number) => `${title} · hace ${minutes} min`,
+  liveCall: 'Hay una llamada en vivo',
   // 1b / 11 — the start dialog
   dialogTitle: 'Escuchar llamada',
   dialogLead:
@@ -58,9 +67,20 @@ const ES = {
   leftoverLead: (day: string) => `De la llamada del ${day}. El estado sale de Ejecutar.`,
   leftoverAlsoTop: 'También queda arriba del tablero durante la llamada.',
   leftoverCounts: { done: '# hechas', in_progress: '# en curso', not_yet: '# todavía no' },
-  leftoverState: { done: 'Hecho', in_progress: 'En curso', not_yet: 'Todavía no', none: 'Decisión' },
-  leftoverShort: { done: 'hecho', in_progress: 'en curso', not_yet: 'todavía no', none: 'decisión' },
-  leftoverTask: (owner: string, client: boolean) => `Tarea de ${owner}${client ? ' (cliente)' : ''}`,
+  leftoverState: {
+    done: 'Hecho',
+    in_progress: 'En curso',
+    not_yet: 'Todavía no',
+    none: 'Decisión',
+  },
+  leftoverShort: {
+    done: 'hecho',
+    in_progress: 'en curso',
+    not_yet: 'todavía no',
+    none: 'decisión',
+  },
+  leftoverTask: (owner: string, client: boolean) =>
+    `Tarea de ${owner}${client ? ' (cliente)' : ''}`,
   leftoverDecision: 'Decisión',
   leftoverPlatform: 'No se aplicó: nada cambió',
   overdue: (day: string) => `era para el ${day}`,
@@ -94,7 +114,8 @@ const ES = {
   micOnly: 'Seguir solo con mi micrófono',
   // header of the call's board
   eyebrowLive: (title: string, day: string) => `En vivo · ${title} · ${day}`,
-  boardLead: 'Lo que se pide en la llamada llega aquí en gris. Nada cambia hasta que alguien lo aprueba.',
+  boardLead:
+    'Lo que se pide en la llamada llega aquí en gris. Nada cambia hasta que alguien lo aprueba.',
   boardLeadKept: (day: string) =>
     `Tablero conservado de la llamada del ${day}. Lo nuevo de hoy llega en gris: nada cambia hasta que alguien lo aprueba.`,
   watching: 'Viendo el tablero',
@@ -132,11 +153,15 @@ const ES = {
   quoteBy: (speaker: string, clock: string) => `${speaker} · min ${clock}`,
   quoteInline: (speaker: string, clock: string) => `${speaker}, min ${clock}`,
   viaExecute: 'Pasa por Ejecutar al aprobar',
-  credits: (n: number) => plural(n, '1 crédito', `${Number.isInteger(n) ? n : n.toFixed(1)} créditos`),
+  credits: (n: number) =>
+    plural(n, '1 crédito', `${Number.isInteger(n) ? n : n.toFixed(1)} créditos`),
   undoable: 'Se puede deshacer',
   status: 'Estado',
   budget: 'Presupuesto diario',
-  statusWord: { PAUSED: 'Pausado', ACTIVE: 'Activo', ARCHIVED: 'Archivado' } as Record<string, string>,
+  statusWord: { PAUSED: 'Pausado', ACTIVE: 'Activo', ARCHIVED: 'Archivado' } as Record<
+    string,
+    string
+  >,
   stepApproved: (name: string) => `Lo aprobó ${name}`,
   stepPreview: 'Vista previa en Meta',
   stepSent: 'Enviado a Meta desde Ejecutar',
@@ -150,7 +175,8 @@ const ES = {
   atMinute: (clock: string) => `, min ${clock}`,
   ownerField: 'Responsable',
   dueField: 'Fecha',
-  approvedBy: (name: string, clock: string | null) => `Lo aprobó ${name}${clock ? ` · min ${clock}` : ''}`,
+  approvedBy: (name: string, clock: string | null) =>
+    `Lo aprobó ${name}${clock ? ` · min ${clock}` : ''}`,
   approvedByPhone: (name: string, clock: string | null) =>
     `Lo aprobó ${name}, desde su celular${clock ? ` · min ${clock}` : ''}`,
   approvedByYou: (clock: string | null, phone: boolean) =>
@@ -161,7 +187,8 @@ const ES = {
   // toasts
   approvedToast: (name: string, title: string) => `${name} aprobó «${title}»`,
   approvedToastPhone: 'desde su celular',
-  lateClick: (name: string) => `Tu clic llegó después: ya lo había aprobado ${name}. No se agregó dos veces.`,
+  lateClick: (name: string) =>
+    `Tu clic llegó después: ya lo había aprobado ${name}. No se agregó dos veces.`,
   refusedClick: 'Tu rol no aprueba esta tarjeta.',
   changedToast: (name: string, title: string) => `${name} cambió «${title}»`,
   appliedToast: (title: string) => `Aplicado en Meta: ${title}`,
@@ -196,7 +223,8 @@ const ES = {
   speakerAgency: 'Agencia',
   requests: 'Pedidos sin tarjeta',
   requestsCount: (n: number) => plural(n, '1 tarea para Ejecutar', '# tareas para Ejecutar'),
-  requestsLead: 'Cosas que Live no puede hacer sola. Cada una necesita a alguien que se haga cargo.',
+  requestsLead:
+    'Cosas que Live no puede hacer sola. Cada una necesita a alguien que se haga cargo.',
   requestsNone: 'Todo lo que se pidió tuvo su tarjeta.',
   clientOwner: 'cliente',
   goesToClient: 'Va a «Qué falta del cliente»',
@@ -207,7 +235,8 @@ const ES = {
   archive: 'Archivar',
   archiveMeans:
     'Se guarda con la llamada, con los números de hoy, y sale de tus pestañas. No se vuelve a actualizar.',
-  nothingUntil: 'Nada se guarda ni se crea hasta que tocas el botón. Las tareas van a Ejecutar con responsable.',
+  nothingUntil:
+    'Nada se guarda ni se crea hasta que tocas el botón. Las tareas van a Ejecutar con responsable.',
   notNow: 'Ahora no',
   closeButton: (keep: boolean, tasks: number) => {
     const board = keep ? 'Conservar el tablero' : 'Archivar el tablero';
@@ -269,8 +298,12 @@ export type CallLiveCopy = typeof ES;
 const EN: CallLiveCopy = {
   locale: 'en',
   listen: 'Listen to call',
-  listenTip: 'Live hears the call and proposes cards on this board. Nothing changes until someone approves them.',
+  listenTip:
+    'Live hears the call and proposes cards on this board. Nothing changes until someone approves them.',
   listenRole: 'Listening to a call is for an operator or an admin.',
+  livePill: 'LIVE',
+  liveSince: (title, minutes) => `${title} · ${minutes} min ago`,
+  liveCall: 'A call is live',
   dialogTitle: 'Listen to call',
   dialogLead:
     'Live hears the call and proposes cards on a board. Anyone on the call with access to the brand can approve them, from their computer or their phone.',
@@ -317,11 +350,13 @@ const EN: CallLiveCopy = {
   stop: 'Stop',
   stopping: 'Closing…',
   emptyTitle: 'What is asked on the call shows up here in grey.',
-  emptyBody: 'A figure, a change on the board or on Meta, or a decision. Each card quotes the sentence it came from.',
+  emptyBody:
+    'A figure, a change on the board or on Meta, or a decision. Each card quotes the sentence it came from.',
   notHearTitle: "I can't hear the others",
   notHearWindow:
     'You picked a window or an app. On a Mac, Chrome only shares the sound of a tab, so Live only hears your microphone.',
-  notHearSilent: 'The tab you picked is silent while your microphone is not. Live only hears your microphone.',
+  notHearSilent:
+    'The tab you picked is silent while your microphone is not. Live only hears your microphone.',
   notHearSharedNoSound: 'What you shared: no sound',
   notHearMicGood: 'Your microphone: fine',
   notHearFix: 'So Live hears everyone:',
@@ -334,7 +369,8 @@ const EN: CallLiveCopy = {
   chooseTab: 'Pick the tab',
   micOnly: 'Keep going with my microphone only',
   eyebrowLive: (title, day) => `Live · ${title} · ${day}`,
-  boardLead: 'What is asked on the call arrives here in grey. Nothing changes until someone approves it.',
+  boardLead:
+    'What is asked on the call arrives here in grey. Nothing changes until someone approves it.',
   boardLeadKept: (day) =>
     `Board kept from the ${day} call. Today's new cards arrive in grey: nothing changes until someone approves them.`,
   watching: 'Viewing the board',
@@ -389,20 +425,24 @@ const EN: CallLiveCopy = {
   ownerField: 'Owner',
   dueField: 'Due date',
   approvedBy: (name, clock) => `${name} approved it${clock ? ` · min ${clock}` : ''}`,
-  approvedByPhone: (name, clock) => `${name} approved it, from their phone${clock ? ` · min ${clock}` : ''}`,
-  approvedByYou: (clock, phone) => `You approved it${clock ? ` · min ${clock}` : ''}${phone ? ' · from your phone' : ''}`,
+  approvedByPhone: (name, clock) =>
+    `${name} approved it, from their phone${clock ? ` · min ${clock}` : ''}`,
+  approvedByYou: (clock, phone) =>
+    `You approved it${clock ? ` · min ${clock}` : ''}${phone ? ' · from your phone' : ''}`,
   readingMeta: 'reading Meta',
   waitingAdmin: 'Waiting for an admin to approve it in Execute.',
   proposedChange: 'Change proposed',
   approvedToast: (name, title) => `${name} approved “${title}”`,
   approvedToastPhone: 'from their phone',
-  lateClick: (name) => `Your click came later: ${name} had already approved it. It was not added twice.`,
+  lateClick: (name) =>
+    `Your click came later: ${name} had already approved it. It was not added twice.`,
   refusedClick: 'Your role does not approve this card.',
   changedToast: (name, title) => `${name} changed “${title}”`,
   appliedToast: (title) => `Applied on Meta: ${title}`,
   failed: 'That did not work. Try again.',
   ended: (title) => `The call ended · ${title}`,
-  endedMeta: (minutes, day, from, to) => `${minutes} min · ${day}, ${from} to ${to} · Live is no longer listening.`,
+  endedMeta: (minutes, day, from, to) =>
+    `${minutes} min · ${day}, ${from} to ${to} · Live is no longer listening.`,
   onBoard: 'On the board',
   approvedCount: (n) => `${n} approved`,
   addedModules: (n) => plural(n, '1 module added', '# modules added'),
@@ -438,8 +478,10 @@ const EN: CallLiveCopy = {
   keepBoard: 'Keep this board for the next call',
   keepMeans: 'The modules stay and next time the numbers update.',
   archive: 'Archive',
-  archiveMeans: "It is saved with the call, with today's numbers, and leaves your tabs. It is not updated again.",
-  nothingUntil: 'Nothing is saved or created until you press the button. Tasks go to Execute with an owner.',
+  archiveMeans:
+    "It is saved with the call, with today's numbers, and leaves your tabs. It is not updated again.",
+  nothingUntil:
+    'Nothing is saved or created until you press the button. Tasks go to Execute with an owner.',
   notNow: 'Not now',
   closeButton: (keep, tasks) => {
     const board = keep ? 'Keep the board' : 'Archive the board';
@@ -452,7 +494,11 @@ const EN: CallLiveCopy = {
   refresh: 'Update',
   refreshing: 'Updating',
   progress: (updated, reading, failed) =>
-    [`${updated} updated`, reading > 0 ? `${reading} reading` : null, failed > 0 ? `${failed} could not be read` : null]
+    [
+      `${updated} updated`,
+      reading > 0 ? `${reading} reading` : null,
+      failed > 0 ? `${failed} could not be read` : null,
+    ]
       .filter(Boolean)
       .join(' · '),
   refreshSafe: '“Update” only reads the data again: nothing changes in your accounts.',
@@ -485,7 +531,8 @@ const EN: CallLiveCopy = {
     noTranscriber: "This browser can't transcribe speech. Use Chrome or Edge on a computer.",
     denied: 'The browser did not allow listening.',
     modelMissing: "Chrome doesn't have the call's language on this computer yet.",
-    recognizerUnavailable: "Chrome's speech recognition is not responding. Check the connection and pick the tab again.",
+    recognizerUnavailable:
+      "Chrome's speech recognition is not responding. Check the connection and pick the tab again.",
   },
 };
 
@@ -498,8 +545,34 @@ export function useCallLiveLocale(): CallLiveLocale {
 }
 
 const MONTHS_LONG = {
-  es: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
-  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  es: [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ],
+  en: [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ],
 } as const;
 
 /** "diciembre" / "December" for a "YYYY-MM". */

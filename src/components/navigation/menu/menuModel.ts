@@ -107,6 +107,7 @@ export function buildMenuModel({
   rendersReady,
   isAdmin,
   live,
+  studioResume = null,
 }: {
   t: Translate;
   access: ToolAccess;
@@ -116,6 +117,11 @@ export function buildMenuModel({
   isAdmin: boolean;
   /** Live's side; absent outside Live's knowledge (no boards, no counts). */
   live?: MenuLive;
+  /**
+   * The AI Studio room the person left (`studioHref` of its bookmark): Lienzo reopens it, the job
+   * the Live | Canvas switch had (NV3 a). Null opens the room list.
+   */
+  studioResume?: string | null;
 }): MenuModel {
   const sections = shownSections(access);
   const onBoard = access.hasLive && pathname === '/dashboard' ? (live?.onBoard ?? null) : null;
@@ -138,7 +144,12 @@ export function buildMenuModel({
       id: tool.id,
       label: t(tool.labelKey),
       icon: tool.icon,
-      href: tool.to.kind === 'href' ? tool.to.href : null,
+      href:
+        tool.id === 'canvas' && studioResume
+          ? studioResume
+          : tool.to.kind === 'href'
+            ? tool.to.href
+            : null,
       soon: tool.state === 'soon',
       current: isToolActive(tool, pathname, params),
       trail,

@@ -16,7 +16,11 @@ async function openEjecutar(live: LiveFlow, page: Page) {
   const backend = new ExecuteBackend(live, scenario.executions);
   await page.goto('/dashboard');
   await expect(page.getByTestId('live-tabs-bar').first()).toBeVisible({ timeout: 90_000 });
-  await page.getByTestId('live-tab-execute').click();
+  // Navigation v2: Ejecutar opens from the left menu's section, through its «Live» row.
+  const rail = page.getByTestId('nav-group-execute');
+  if (await rail.isVisible()) await rail.click();
+  else await page.getByTestId('nav-accordion-execute').click();
+  await page.getByTestId('nav-board-execute').click();
   await expect(page.getByTestId('execute-view')).toBeVisible();
   await page.keyboard.press('Escape');
   return { backend, scenario };

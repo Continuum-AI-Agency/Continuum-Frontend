@@ -44,10 +44,6 @@ async function openHarness(page: Page, query: string, theme: Theme) {
       timeout: 10_000,
     })
     .catch(() => undefined);
-  await page
-    .getByTestId('live-tab-execute-count')
-    .waitFor({ timeout: 20_000 })
-    .catch(() => undefined);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.waitForTimeout(300);
 }

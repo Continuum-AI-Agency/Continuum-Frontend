@@ -8,7 +8,7 @@ import { Menu } from '@base-ui/react/menu';
 import { useTranslations } from 'next-intl';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { TOPBAR_MENU_ITEM, TOPBAR_MENU_TRAIL } from '@/components/live/header/topbarStyles';
-import { liveBoardHref } from '@/components/live/shell/boardEvents';
+import { encodePart, liveBoardHref } from '@/components/live/shell/boardEvents';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { type BoardPart, useBoardParts } from './boardPartsData';
@@ -73,6 +73,7 @@ export function BoardPartsMenu({
           className={cn(TOPBAR_MENU_ITEM, 'cursor-pointer py-[5px] text-[12px]')}
           onClick={(event: MouseEvent<HTMLElement>) => onPick(part, event)}
           onKeyDown={fold}
+          data-part={encodePart(part.target)}
           data-testid="nav-board-part"
         >
           <span
@@ -123,6 +124,7 @@ export function BoardPartsList({
             tall ? 'min-h-[44px] text-[14px]' : 'h-[30px] text-[12px]',
             part.quiet && 'text-[var(--live-chrome-ink-muted)]',
           )}
+          data-part={encodePart(part.target)}
           data-testid="nav-board-part"
         >
           <span className="min-w-0 flex-1 truncate">{part.title}</span>

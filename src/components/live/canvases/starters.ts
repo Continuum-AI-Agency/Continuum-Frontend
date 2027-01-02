@@ -1,7 +1,7 @@
 // The brand's starter boards (the Backend's LIVE_STARTER_CANVASES: Canales pagos, Orgánico,
-// Creativos — locked and maker-less) told apart from the boards people made. The Live tabs and the
-// left menu's sections (navigation v2, owner 2027-01-01 night) both read it: a section's «Live» row
-// opens its starter board.
+// Creativos — locked and maker-less) told apart from the boards people made. Navigation v2 (owner,
+// 2027-01-01 night): a left-menu section's «Live» row opens its starter board, and Live's top bar
+// lists only Ahora and the boards people made.
 
 import { type LiveCanvas, liveCanvasIsArchived } from '@continuum/contracts';
 
@@ -52,4 +52,12 @@ export function starterBoardsOf(
     if (kind && !boards[kind]) boards[kind] = canvas.id;
   }
   return boards;
+}
+
+/**
+ * The tabs of Live's top bar after Ahora (navigation v2): the boards people made, by hand, from a
+ * Claude chat or from the MCP, in the list's order. The starters live in the left menu.
+ */
+export function customTabCanvases(canvases: readonly LiveCanvas[] | undefined): LiveCanvas[] {
+  return tabCanvases(canvases).filter((canvas) => starterKindOf(canvas) === null);
 }

@@ -45,6 +45,7 @@ import { SheetClose } from '@/components/ui/sheet';
 import { Sidebar, useSidebar } from '@/components/ui/sidebar';
 import { useAuth } from '@/hooks/useAuth';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import { readStudioBookmark, studioHref } from '@/lib/ai-studio/workspaceSwitch';
 import { isBrandOwner } from '@/lib/billing/billingViewModel';
 import { useLowCreditsNudge } from '@/lib/billing/lowCreditsNudge';
 import type { SidebarBillingView } from '@/lib/billing/sidebarBilling';
@@ -325,6 +326,15 @@ function AppSidebarInner({ billing, changelogEntries }: AppSidebarProps) {
     openedFrom,
   ]);
 
+  // Lienzo reopens the AI Studio room the person left (NV3 a: the Live | Canvas switch is gone).
+  // The bookmark lives in this tab's session storage, so it is read again on every page change.
+  const [studioResume, setStudioResume] = useState<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the intended trigger — coming back from the studio changes the bookmark.
+  useEffect(() => {
+    const bookmark = activeBrandId ? readStudioBookmark(activeBrandId) : undefined;
+    setStudioResume(bookmark ? studioHref(bookmark) : null);
+  }, [activeBrandId, pathname]);
+
   const model = useMemo(
     () =>
       buildMenuModel({
@@ -335,8 +345,9 @@ function AppSidebarInner({ billing, changelogEntries }: AppSidebarProps) {
         rendersReady,
         isAdmin,
         live,
+        studioResume,
       }),
-    [t, access, pathname, searchParams, rendersReady, isAdmin, live],
+    [t, access, pathname, searchParams, rendersReady, isAdmin, live, studioResume],
   );
 
   const [boardsOpen, setBoardsOpen] = useState<ReadonlySet<string>>(() => new Set());

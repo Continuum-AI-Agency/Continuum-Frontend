@@ -16,8 +16,11 @@
 // and for a saved panel "Más de este panel ›": rename, use as a template, its read-only link and
 // who sees it, as on its tab's right-click), Herramientas (Scout, the competition wall, trends,
 // listening, the brand's dates, the connection lights) and Créditos (the meter and Top up).
-// On a phone (≤ 640px) Chat and the Live | Canvas switch move to the top of "…", so the bar keeps
-// room for the tab picker (launch-0108: at 390px the switch covered it).
+// Navigation v2 (owner, 2027-01-01 night): the Live | Canvas switch is gone (Creativos › Lienzo in
+// the left menu reopens the room you left, NV3 a), and "…" opens with «Escuchar llamada» (it left
+// the bar: NV4 a, ../calllive/CallListenRow), red with a red dot on "…" while a call is live on the
+// brand, then «Revisar ejecución» when a studio room is remembered. On a phone (≤ 640px) Chat joins
+// them at the top of "…", so the bar keeps room for the tabs.
 //
 // Speed: the header never competes with the canvas's first paint. The meter reads once the
 // browser goes idle after the canvas painted; the menu's badges read when the person
@@ -49,11 +52,10 @@ import {
   UserRoundCheck,
   UsersRound,
 } from '@/components/icons';
-import { CreativeTabs } from '@/components/navigation/CreativeTabs';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRouter } from '@/i18n/navigation';
-import { readStudioBookmark, studioHref } from '@/lib/ai-studio/workspaceSwitch';
+import { readStudioBookmark, type StudioBookmark } from '@/lib/ai-studio/workspaceSwitch';
 import { formatCredits } from '@/lib/billing/billingViewModel';
 import { creditsMeter, useShellBilling } from '@/lib/billing/shellBilling';
 import { openTopUp } from '@/lib/billing/topUp';
@@ -63,7 +65,8 @@ import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archi
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { chooseLiveBackdrop, LIVE_BACKDROPS, useLiveBackdrop } from '../backdrop/liveBackdrop';
-import { CallListenButton } from '../calllive/CallListenButton';
+import { CallListenRow, CallStartHost, useCallListenState } from '../calllive/CallListenRow';
+import { callLiveCopy, useCallLiveLocale } from '../calllive/copy';
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
 import { useCompetitionFreshCount } from '../competition/freshCount';
@@ -307,59 +310,6 @@ function CreditsSection() {
   );
 }
 
-function StudioSwitch({
-  brandId,
-  tab,
-  onReviewStudio,
-}: Required<Pick<LiveHeaderProps, 'brandId' | 'tab' | 'onReviewStudio'>>) {
-  const role = useBrandRole(brandId);
-  const canRun = role === 'operator' || role === 'admin' || role === 'owner';
-  const t = useTranslations('dashboard');
-  const router = useRouter();
-  const [studio, setStudio] = useState<ReturnType<typeof readStudioBookmark>>();
-  useEffect(() => {
-    setStudio(readStudioBookmark(brandId));
-  }, [brandId]);
-  if (!canRun && role !== 'viewer') return null;
-  return (
-    <>
-      <CreativeTabs
-        active="live"
-        onSwitch={() => router.push(studioHref(readStudioBookmark(brandId)))}
-      />
-      {canRun && studio && tab === 'now' ? (
-        <button
-          type="button"
-          className="hidden rounded-md border px-2 py-1 text-xs hover:bg-muted lg:block"
-          onClick={() => {
-            const current = readStudioBookmark(brandId);
-            if (current) onReviewStudio(current.roomId, current.nodeIds);
-          }}
-        >
-          {t('live_review_studio')}
-        </button>
-      ) : null}
-    </>
-  );
-}
-
-/** The switch's phone form: «Canvas» as a row of "…", for the same people the switch shows to. */
-function StudioMenuItem({ brandId }: { brandId: string }) {
-  const role = useBrandRole(brandId);
-  const t = useTranslations('common');
-  const router = useRouter();
-  if (role !== 'operator' && role !== 'admin' && role !== 'owner' && role !== 'viewer') return null;
-  return (
-    <TopbarMenuItem
-      icon={<Frame />}
-      onClick={() => router.push(studioHref(readStudioBookmark(brandId)))}
-      data-testid="live-menu-studio"
-    >
-      {t('m_a3f80b87a4')}
-    </TopbarMenuItem>
-  );
-}
-
 export function LiveHeader({
   onReviewStudio,
   brandId,
@@ -391,6 +341,17 @@ export function LiveHeader({
     setReached(true);
   }, []);
   const badges = useMenuBadges(brandId, reached);
+  // «Revisar ejecución»: the AI Studio room last left, for the roles that run it (read again when
+  // the person reaches for "…", since they may have come back from the studio since).
+  const role = useBrandRole(brandId);
+  const canRun = role === 'operator' || role === 'admin' || role === 'owner';
+  const [studio, setStudio] = useState<StudioBookmark | undefined>();
+  useEffect(() => {
+    setStudio(readStudioBookmark(brandId));
+  }, [brandId]);
+  useEffect(() => {
+    if (reached) setStudio(readStudioBookmark(brandId));
+  }, [reached, brandId]);
   const [sheet, setSheet] = useState<LiveHeaderSheet>(null);
   // Escucha from the left menu, ⌘K or a tab's «Herramientas»: the same sheet as its menu row.
   useEffect(
@@ -406,7 +367,6 @@ export function LiveHeader({
   const [renaming, setRenaming] = useState(false);
   const [templating, setTemplating] = useState(false);
   const rename = useRenameLiveCanvas(brandId);
-  const inSessions = tab === 'sessions';
   const inExecute = tab === 'execute';
   const updated = useUpdatedAgo(
     inExecute
@@ -417,6 +377,15 @@ export function LiveHeader({
   );
   const saved = canvas?.kind === 'saved' ? canvas : null;
   const isClient = useIsClientReader(brandId);
+  // «Escuchar llamada» on every board, for everyone but the brand's client; the calls list reads
+  // once the page is idle (the tabs read the same one).
+  const callOn = tab === 'now' && !isClient && onOpenCanvas !== undefined;
+  const call = useCallListenState(brandId, idle && callOn);
+  const callCopy = callLiveCopy(useCallLiveLocale());
+  const [callStarting, setCallStarting] = useState(false);
+  const callRow = callOn && call.access !== 'hidden';
+  const callLive = callRow && call.live !== null;
+  const review = onReviewStudio && canRun && studio && tab === 'now' ? onReviewStudio : null;
 
   const share = (which: Exclude<CanvasShareDialog, null>) => () => setShareDialog(which);
   const toggleLock = () => {
@@ -480,9 +449,6 @@ export function LiveHeader({
       data-testid="live-header-tools"
     >
       <h1 className="sr-only">{t('live_title')}</h1>
-      {onReviewStudio && !phone ? (
-        <StudioSwitch key={brandId} brandId={brandId} tab={tab} onReviewStudio={onReviewStudio} />
-      ) : null}
       {inExecute ? null : (
         <>
           {saved ? <FatigueAction brandId={brandId} canvas={saved} /> : null}
@@ -494,17 +460,6 @@ export function LiveHeader({
         </>
       )}
       <span className={cn(TOPBAR_VSEP, 'mx-[4px] max-sm:hidden')} />
-      {/* «Escuchar llamada» (calllive, 2026-12-28): on every board, beside Chat, operator and above.
-          A call never reaches the brand's client (owner 2026-12-17), so a client never sees it. */}
-      {tab === 'now' && !isClient && onOpenCanvas ? (
-        <CallListenButton
-          brandId={brandId}
-          openBoard={saved ? { canvasId: saved.id, name: saved.name } : null}
-          onOpenCanvas={onOpenCanvas}
-          // Screen 2: the chat closes while you share, so the board shows big; «Chat» opens it again.
-          onListening={onChatOpenChange ? () => onChatOpenChange(false) : undefined}
-        />
-      ) : null}
       {onChatOpenChange ? (
         <button
           type="button"
@@ -527,25 +482,48 @@ export function LiveHeader({
           data-testid="live-header-menu"
         >
           <Ellipsis aria-hidden="true" />
+          {callLive ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="absolute -top-[3px] -right-[3px] size-[10px] rounded-full border-2 border-[var(--live-surface)] bg-[var(--live-bad)]"
+                data-testid="live-header-menu-call-dot"
+              />
+              <span className="sr-only">{callCopy.liveCall}</span>
+            </>
+          ) : null}
         </TopbarMenuTrigger>
         <TopbarMenuContent
           className="w-[314px] max-w-[calc(100vw-16px)]"
           data-testid="live-header-menu-panel"
         >
-          {phone && (onChatOpenChange || onReviewStudio) ? (
+          {callRow || (phone && onChatOpenChange) || review ? (
             <>
-              <TopbarMenuGroup>
-                {onChatOpenChange ? (
-                  <TopbarMenuItem
-                    icon={<MessageSquare />}
-                    onClick={() => onChatOpenChange(!chatOpen)}
-                    data-testid="live-menu-chat"
-                  >
-                    {t('live_chat_toggle')}
-                  </TopbarMenuItem>
-                ) : null}
-                {onReviewStudio ? <StudioMenuItem brandId={brandId} /> : null}
-              </TopbarMenuGroup>
+              {callRow ? (
+                <CallListenRow
+                  state={call}
+                  onStart={() => setCallStarting(true)}
+                  onOpenCanvas={(id) => onOpenCanvas?.(id)}
+                />
+              ) : null}
+              {phone && onChatOpenChange ? (
+                <TopbarMenuItem
+                  icon={<MessageSquare />}
+                  onClick={() => onChatOpenChange(!chatOpen)}
+                  data-testid="live-menu-chat"
+                >
+                  {t('live_chat_toggle')}
+                </TopbarMenuItem>
+              ) : null}
+              {review && studio ? (
+                <TopbarMenuItem
+                  icon={<Frame />}
+                  onClick={() => review(studio.roomId, studio.nodeIds)}
+                  data-testid="live-menu-review-studio"
+                >
+                  {t('live_review_studio')}
+                </TopbarMenuItem>
+              ) : null}
               <TopbarMenuSeparator />
             </>
           ) : null}
@@ -721,6 +699,17 @@ export function LiveHeader({
           <CreditsSection />
         </TopbarMenuContent>
       </TopbarMenu>
+      {callRow && call.access === 'ready' ? (
+        <CallStartHost
+          brandId={brandId}
+          open={callStarting}
+          onOpenChange={setCallStarting}
+          openBoard={saved ? { canvasId: saved.id, name: saved.name } : null}
+          onOpenCanvas={(id) => onOpenCanvas?.(id)}
+          // Screen 2: the chat closes while you share, so the board shows big; «Chat» opens it again.
+          onListening={onChatOpenChange ? () => onChatOpenChange(false) : undefined}
+        />
+      ) : null}
 
       {sheet !== null || SheetsPart.loaded() ? (
         <Suspense fallback={null}>

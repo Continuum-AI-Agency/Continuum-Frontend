@@ -187,6 +187,19 @@ describe('buildMenuModel', () => {
     expect(ids).toHaveLength(14);
   });
 
+  // NV3 a: with the Live | Canvas switch gone, Creativos › Lienzo takes its job and reopens the
+  // AI Studio room the person left; ⌘K does the same.
+  it('Lienzo reopens the room the person left, in the menu and in ⌘K', () => {
+    const resume = '/ai-studio?roomId=9d1c6a2e-0b7f-4c1e-8f3a-5b2d7e9c4a10&resume=1';
+    const model = build({ studioResume: resume });
+    expect(rowsOf(model, 'creative').find((row) => row.id === 'canvas')?.href).toBe(resume);
+    expect(model.tools.find((row) => row.id === 'canvas')?.href).toBe(resume);
+    expect(rowsOf(build(), 'creative').find((row) => row.id === 'canvas')?.href).toBe('/ai-studio');
+    // Still the current row on the studio's page, whichever room is open.
+    const inStudio = build({ studioResume: resume, pathname: '/ai-studio' });
+    expect(rowsOf(inStudio, 'creative').find((row) => row.id === 'canvas')?.current).toBe(true);
+  });
+
   it('Ajustes lists its rows, Administración only for app admins, and knows where the person is', () => {
     expect(build().settings.sections[0]?.rows.map((row) => row.id)).toEqual([
       'brand',

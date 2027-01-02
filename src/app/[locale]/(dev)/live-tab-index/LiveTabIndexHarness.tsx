@@ -232,7 +232,6 @@ function Harness() {
                     onOpenCanvas={openCanvas}
                     onShowSessions={() => undefined}
                     onRemake={() => undefined}
-                    onOpenExecute={() => setTab('execute')}
                     inExecute={tab === 'execute'}
                     canvases={canvases}
                     // As LiveShell does: the open panel's tools ride in the tabs' row (one bar).

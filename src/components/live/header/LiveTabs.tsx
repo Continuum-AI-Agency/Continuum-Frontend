@@ -1,27 +1,21 @@
 'use client';
 
-// Bar 1's panel tabs (owner-approved mockup, 2026-12-14): "Ahora", then the brand's starter panels
-// (Pagos, Orgánico, Creativos — the Backend's LIVE_STARTER_CANVASES, locked and maker-less), then
-// its saved canvases. They replace the canvas column that used to sit left of the canvas.
+// Bar 1's panel tabs (owner-approved mockup, 2026-12-14; navigation v2, owner 2027-01-01 night):
+// "Ahora", then the boards people made, by hand, from a Claude chat or from the MCP. The brand's
+// starter boards (Canales Pagos, Orgánico, Creativos) and Ejecutar moved to the left menu, where
+// each section ends with its «Live» row; while one of them is open no tab here is selected (NV8 a).
 //
-//   - A panel a person locked wears a lock after its name (the mockup's sign for it). A starter
-//     panel is locked by construction (its layout does not follow the context), not by anyone's
-//     choice, and a lock there read as a paywall (owner, 2026-12-29: no upsell locks): it wears
-//     none. Its menu still says «Desbloquear».
-//   - Tabs that do not fit go to "N más" (a list of them); the open one always stays in sight.
-//     On a phone the row is one picker: the open tab, which opens the list of every tab and the
-//     "+" menu's entries (one bar, owner decision 2026-12-17). It shrinks and truncates its name
-//     before it would run under the tools beside it (launch-0108, 390px); at 400px and below it
-//     drops the tab's icon so «Ahora» still fits beside the ring, the call button and "…".
+//   - A panel a person locked wears a lock after its name (the mockup's sign for it).
+//   - Tabs that do not fit go to "N más" (a list of them); Ahora and the open one always stay in
+//     sight. On a phone (NV6 a, screen 09) Ahora stays fixed, the other tabs scroll sideways in a
+//     strip beside it, and «+N» (how many are out of view) opens a sheet with every tab, the open
+//     tab's parts and the "+" menu's entries, as does the open tab pressed again.
 //   - "+" opens a new panel or the module library, and holds the places the column used to keep:
 //     Conversaciones (the sessions view), Archivo and "Rehacer desde un enlace".
 //   - A saved panel's own actions (rename, lock, who sees it, share its link, use it as a
 //     template, archive) are its tab's menu: a right-click, or the keyboard's menu key.
-//   - "Ejecutar" (its mockup, 2026-12-15) follows the starters: not a panel but the place where
-//     what was decided gets done, with the count of its open items once the page is idle.
 //   - Every tab has an index (owner pick A, 2026-12-28; ../index): pressing a tab opens it and
-//     drops the list of its parts under it; pressing the open tab again closes the list. On a
-//     phone the picker opens a sheet with the tabs on top and the open tab's parts below.
+//     drops the list of its parts under it; pressing the open tab again closes the list.
 //
 // The row lives in the app header: it is portalled into the slot the header leaves for a page's own
 // controls, as the Performance+ bar is, followed by the open panel's tools (LiveHeader), so Live has
@@ -43,22 +37,17 @@ import {
   Archive,
   Bookmark,
   ChevronDown,
-  CirclePlay,
   Copy,
   History,
-  Images,
   LayoutGrid,
   Library,
   Link2,
   Lock,
   LockOpen,
-  Megaphone,
   Pencil,
   Plus,
   Radio,
-  RotateCcwClock,
   Share2,
-  Sprout,
 } from '@/components/icons';
 import { useShareCopy } from '@/components/live/share/copy';
 import { AppHeaderSlot } from '@/components/navigation/AppHeaderSlot';
@@ -69,13 +58,11 @@ import { useRouter } from '@/i18n/navigation';
 import { useLiveCanvases, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
 import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archive';
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
-import { cn } from '@/lib/utils';
 import { useCallTabMarks } from '../calllive/hooks';
 import { BoardPrivacyMenuItems, useCanSetBoardPrivacy } from '../canvases/BoardPrivacy';
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
-import { type StarterKind, starterKindOf, tabCanvases } from '../canvases/starters';
-import { useExecuteTabCount } from '../execute/count';
+import { customTabCanvases } from '../canvases/starters';
 import { createTabIndexHandle, TabIndexMenu, tabIndexTriggerId } from '../index/TabIndexMenu';
 import { type SheetAction, TabIndexSheet } from '../index/TabIndexSheet';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
@@ -91,6 +78,7 @@ import {
   TopbarMenuSeparator,
   TopbarMenuTrigger,
 } from './TopbarMenu';
+import { measureStrip, tabsOutOfView } from './tabStrip';
 import { TOPBAR_PHONE_QUERY, topbarTab } from './topbarStyles';
 import { useTabPrefetch } from './useTabPrefetch';
 
@@ -114,10 +102,9 @@ export { type StarterKind, starterKindOf, tabCanvases } from '../canvases/starte
 
 /**
  * How many tabs fit before "N más": the open one always stays, taking the last visible place when
- * it would otherwise fall into the list, and so does every `pinned` tab (Ejecutar: every approved
- * mockup keeps it, with its count, in the row). Widths are the tabs' own, measured; `room` is the
- * row minus "+" (and minus "N más" once something overflows). The others fill what is left, in
- * their order.
+ * it would otherwise fall into the list, and so does every `pinned` tab (Ahora, the bar's fixed
+ * first tab). Widths are the tabs' own, measured; `room` is the row minus "+" (and minus "N más"
+ * once something overflows). The others fill what is left, in their order.
  */
 export function fitTabs(
   widths: readonly number[],
@@ -147,34 +134,17 @@ export function fitTabs(
 }
 
 type Tab = {
+  /** Null for Ahora. */
   id: string | null;
-  /** A panel (Ahora or a saved one), or the Ejecutar tab. */
-  kind: 'panel' | 'execute';
   label: string;
   icon: ReactNode;
-  /** Wears the lock glyph: a panel a person locked (never a starter, see the header). */
+  /** Wears the lock glyph: a panel a person locked. */
   locked: boolean;
   canvas: LiveCanvas | null;
-  /** Ejecutar's open items. */
-  count?: number | null;
 };
 
-/** The default tab whose «Herramientas» a tab's index ends with; null for a tab a person made. */
-export function toolTabOf(tab: Pick<Tab, 'id' | 'kind' | 'canvas'>): LiveToolTab | null {
-  if (tab.kind === 'execute') return 'execute';
-  if (tab.canvas) return starterKindOf(tab.canvas);
-  return tab.id === null ? 'now' : null;
-}
-
-/** Ejecutar's count (`.tc`): violet on soft violet, beside the label. */
-const TAB_COUNT =
-  'rounded-full bg-[var(--live-chrome-accent-soft)] px-[6px] text-[10.5px] leading-[1.5] font-semibold tabular-nums text-[var(--live-chrome-accent-ink)]';
-
-const STARTER_ICON: Record<StarterKind, ReactNode> = {
-  paid: <Megaphone aria-hidden="true" />,
-  organic: <Sprout aria-hidden="true" />,
-  creative: <Images aria-hidden="true" />,
-};
+/** The «Herramientas» a tab's index ends with: Ahora's; a tab a person made has none. */
+const toolsOf = (tab: Tab): LiveToolTab | null => (tab.id === null ? 'now' : null);
 
 /** The open tab's chevron: it opens the tab's index, and turns over while the index is open. */
 const TAB_CHEVRON = 'size-[13px]! -mr-[3px] -ml-[2px] opacity-75 transition-transform';
@@ -196,14 +166,6 @@ function TabLabel({
     <>
       {tab.icon}
       <span className="min-w-0 max-w-[180px] truncate">{tab.label}</span>
-      {tab.count !== undefined && tab.count !== null && tab.count > 0 ? (
-        <span
-          className={TAB_COUNT}
-          {...(measure ? {} : { 'data-testid': 'live-tab-execute-count' })}
-        >
-          {tab.count > 99 ? '99+' : tab.count}
-        </span>
-      ) : null}
       {tab.locked ? (
         <Lock
           className="text-[var(--live-chrome-ink-faint)]"
@@ -313,9 +275,7 @@ export type LiveTabsProps = {
   inSessions?: boolean;
   /** Overrides the list read (the dev harness draws a fixed set). */
   canvases?: readonly LiveCanvas[];
-  /** Opens Ejecutar; without it the tab is not drawn. */
-  onOpenExecute?: () => void;
-  /** Ejecutar is on screen: its tab is the open one. */
+  /** Ejecutar is on screen (opened from the left menu): no tab is the open one. */
   inExecute?: boolean;
 };
 
@@ -325,7 +285,6 @@ export function LiveTabs({
   onRemake,
   inSessions = false,
   canvases,
-  onOpenExecute,
   inExecute = false,
 }: LiveTabsProps) {
   const t = useTranslations('dashboard');
@@ -345,19 +304,15 @@ export function LiveTabs({
   const [indexHandle] = useState(createTabIndexHandle);
   const [sheetOpen, setSheetOpen] = useState(false);
   const idle = useAfterIdle();
-  const executeCount = useExecuteTabCount(brandId, idle && onOpenExecute !== undefined);
 
   // A board a call runs on shows the red dot; a board kept for the next call, a bookmark (calllive).
   const callMarks = useCallTabMarks(brandId, idle && canvases === undefined);
 
   const tabs = useMemo<Tab[]>(() => {
-    const saved = tabCanvases(canvases ?? read.data);
     const panel = (canvas: LiveCanvas): Tab => {
-      const kind = starterKindOf(canvas);
-      const useCase = kind ? null : liveUseCaseOf(canvas);
+      const useCase = liveUseCaseOf(canvas);
       return {
         id: canvas.id,
-        kind: 'panel',
         label: canvas.name,
         icon: callMarks.live.has(canvas.id) ? (
           <span
@@ -367,50 +322,28 @@ export function LiveTabs({
           />
         ) : callMarks.kept.has(canvas.id) ? (
           <Bookmark aria-hidden="true" data-testid="call-tab-kept" />
-        ) : kind ? (
-          STARTER_ICON[kind]
         ) : useCase ? (
           USECASE_ICON[useCase]
         ) : (
           <LayoutGrid aria-hidden="true" />
         ),
-        locked: canvas.locked && kind === null,
+        locked: canvas.locked,
         canvas,
       };
     };
-    const starters = saved.filter((canvas) => starterKindOf(canvas) !== null);
-    const others = saved.filter((canvas) => starterKindOf(canvas) === null);
     return [
       {
         id: null,
-        kind: 'panel',
         label: t('live_canvases_now'),
         icon: <Radio aria-hidden="true" />,
         locked: false,
         canvas: null,
       },
-      ...starters.map(panel),
-      ...(onOpenExecute
-        ? [
-            {
-              id: null,
-              kind: 'execute' as const,
-              label: t('live_topbar_execute'),
-              icon: <CirclePlay aria-hidden="true" />,
-              locked: false,
-              canvas: null,
-              count: executeCount,
-            },
-          ]
-        : []),
-      ...others.map(panel),
+      ...customTabCanvases(canvases ?? read.data).map(panel),
     ];
-  }, [canvases, read.data, t, onOpenExecute, executeCount, callMarks]);
-  const activeIndex = inSessions
-    ? -1
-    : inExecute
-      ? tabs.findIndex((tab) => tab.kind === 'execute')
-      : tabs.findIndex((tab) => tab.kind === 'panel' && tab.id === canvasId);
+  }, [canvases, read.data, t, callMarks]);
+  // A starter board or Ejecutar (the left menu's) on screen: none of these tabs is the open one.
+  const activeIndex = inSessions || inExecute ? -1 : tabs.findIndex((tab) => tab.id === canvasId);
 
   // Overflow: every tab is measured once in an invisible copy of the row, then as many as fit
   // are drawn; the rest go to "N más". A phone scrolls the row instead.
@@ -446,22 +379,53 @@ export function LiveTabs({
     if (phone || room === null || room <= 0 || widths.length !== tabs.length) {
       return { visible: tabs.map((_, index) => index), hidden: [] as number[] };
     }
-    const execute = tabs.findIndex((tab) => tab.kind === 'execute');
-    return fitTabs(widths, room - extras.plus, extras.more, activeIndex, [execute]);
+    return fitTabs(widths, room - extras.plus, extras.more, activeIndex, [0]);
   }, [phone, room, widths, tabs, extras, activeIndex]);
+
+  // The phone's strip: «+N» counts its tabs out of view, and the open tab scrolls into it.
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [outOfView, setOutOfView] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tabs is the intended trigger — the strip's tabs change, so it is measured again.
+  useLayoutEffect(() => {
+    if (!phone) return;
+    const strip = stripRef.current;
+    if (!strip) {
+      setOutOfView(0);
+      return;
+    }
+    const count = () => {
+      const { tabs: spans, view } = measureStrip(strip);
+      setOutOfView(tabsOutOfView(spans, view));
+    };
+    count();
+    strip.addEventListener('scroll', count, { passive: true });
+    const observer = new ResizeObserver(count);
+    observer.observe(strip);
+    return () => {
+      strip.removeEventListener('scroll', count);
+      observer.disconnect();
+    };
+  }, [phone, tabs]);
 
   const frozenLabel = t('live_canvases_locked');
   const prefetch = useTabPrefetch();
   // A board tab other than the open one reads ahead of its click (useTabPrefetch).
-  const prefetchOf = (tab: Tab, active: boolean) =>
-    tab.kind === 'panel' && !active ? prefetch(tab.id) : undefined;
-  const openTab = useCallback(
-    (tab: Tab) => (tab.kind === 'execute' ? onOpenExecute?.() : onOpenCanvas(tab.id)),
-    [onOpenCanvas, onOpenExecute],
-  );
-  const tabKey = (tab: Tab) => (tab.kind === 'execute' ? 'execute' : (tab.id ?? 'now'));
+  const prefetchOf = (tab: Tab, active: boolean) => (active ? undefined : prefetch(tab.id));
+  const openTab = useCallback((tab: Tab) => onOpenCanvas(tab.id), [onOpenCanvas]);
+  const tabKey = (tab: Tab) => tab.id ?? 'now';
   const activeTab = activeIndex >= 0 ? tabs[activeIndex] : null;
   const activeKey = activeTab ? tabKey(activeTab) : null;
+  // On a phone the open tab scrolls into the strip (only the strip moves, never the page).
+  useEffect(() => {
+    if (!phone || !activeKey) return;
+    const strip = stripRef.current;
+    const tab = strip?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!strip || !tab) return;
+    const view = strip.getBoundingClientRect();
+    const box = tab.getBoundingClientRect();
+    if (box.left < view.left) strip.scrollLeft -= view.left - box.left;
+    else if (box.right > view.right) strip.scrollLeft += box.right - view.right;
+  }, [phone, activeKey]);
 
   // The index follows the tab a press opened. A tab opened some other way (the chat, Archivo)
   // closes it; one opened from "N más" opens it once its tab is in the row.
@@ -490,36 +454,40 @@ export function LiveTabs({
   const tabButton = (tab: Tab, index: number) => {
     const active = index === activeIndex;
     const key = tabKey(tab);
-    // A tab opens its panel and, on the same press, its index (the menu's own trigger behaviour:
-    // the open tab pressed again closes it). The panel on screen is never opened again.
-    const button = (
+    const common = {
+      role: 'tab' as const,
+      'aria-selected': active,
+      'data-testid': tab.id ? 'live-tab' : 'live-tab-now',
+      'data-canvas-id': tab.id ?? undefined,
+      'data-active': active ? 'true' : undefined,
+      ...prefetchOf(tab, active),
+    };
+    // A phone has no index menu: a tab opens its panel, and the open one opens the sheet.
+    const button = phone ? (
+      <button
+        key={key}
+        type="button"
+        {...common}
+        onClick={() => (active ? setSheetOpen(true) : openTab(tab))}
+        className={topbarTab(active, 'shrink-0')}
+      >
+        <TabLabel tab={tab} frozenLabel={frozenLabel} chevron={active} />
+      </button>
+    ) : (
+      // A tab opens its panel and, on the same press, its index (the menu's own trigger behaviour:
+      // the open tab pressed again closes it). The panel on screen is never opened again.
       <TopbarMenuTrigger
         key={key}
         handle={indexHandle}
         payload={key}
         id={tabIndexTriggerId(key)}
-        role="tab"
-        aria-selected={active}
+        {...common}
         onClick={() => {
           if (active) return;
           pressedKey.current = key;
           openTab(tab);
         }}
-        {...prefetchOf(tab, active)}
-        className={topbarTab(
-          active,
-          cn(
-            'data-[popup-open]:[&>svg:last-child]:rotate-180',
-            tab.kind === 'execute' && active
-              ? '[&>svg:first-child]:text-[var(--live-chrome-accent)]'
-              : undefined,
-          ),
-        )}
-        data-testid={
-          tab.kind === 'execute' ? 'live-tab-execute' : tab.id ? 'live-tab' : 'live-tab-now'
-        }
-        data-canvas-id={tab.id ?? undefined}
-        data-active={active ? 'true' : undefined}
+        className={topbarTab(active, 'data-[popup-open]:[&>svg:last-child]:rotate-180')}
       >
         <TabLabel tab={tab} frozenLabel={frozenLabel} chevron={active} />
       </TopbarMenuTrigger>
@@ -588,8 +556,7 @@ export function LiveTabs({
     </>
   );
 
-  // A phone has room for one tab: the open one, which opens a sheet with every tab, the open
-  // tab's parts and the "+" entries.
+  // The phone's sheet (from «+N» or the open tab): every tab, the open tab's parts, the "+" entries.
   const sheetActions: SheetAction[] = [
     {
       key: 'new',
@@ -635,32 +602,40 @@ export function LiveTabs({
         ]
       : []),
   ];
-  const phonePicker = (
+  const phoneBar = (
     <>
+      <div
+        role="tablist"
+        aria-label={t('live_topbar_tabs')}
+        className="flex h-full min-w-0 flex-1 items-center gap-[2px]"
+        data-testid="live-tabs"
+      >
+        {tabs[0] ? tabButton(tabs[0], 0) : null}
+        {tabs.length > 1 ? (
+          <div
+            ref={stripRef}
+            role="presentation"
+            className="flex h-full min-w-0 flex-1 items-center gap-[2px] overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            data-testid="live-tabs-strip"
+          >
+            {tabs.slice(1).map((tab, index) => tabButton(tab, index + 1))}
+          </div>
+        ) : null}
+      </div>
       <button
         type="button"
         aria-label={t('live_topbar_tabs')}
         aria-haspopup="dialog"
         aria-expanded={sheetOpen}
         className={topbarTab(
-          true,
-          cn(
-            'min-w-0 max-w-[210px] shrink max-[400px]:px-[8px] max-[400px]:[&>svg:first-child]:hidden [&>svg:last-child]:transition-transform',
-            sheetOpen && '[&>svg:last-child]:rotate-180',
-          ),
+          false,
+          'shrink-0 tabular-nums font-semibold data-[open=true]:text-[var(--live-chrome-ink)]',
         )}
+        data-open={sheetOpen ? 'true' : undefined}
         onClick={() => setSheetOpen(true)}
         data-testid="live-tabs-picker"
       >
-        {activeTab ? (
-          <TabLabel tab={activeTab} frozenLabel={frozenLabel} />
-        ) : (
-          <>
-            <History aria-hidden="true" />
-            <span className="max-w-[120px] truncate">{t('live_topbar_sessions')}</span>
-          </>
-        )}
-        <ChevronDown aria-hidden="true" />
+        {outOfView > 0 ? `+${outOfView}` : <ChevronDown aria-hidden="true" />}
       </button>
       <TabIndexSheet
         open={sheetOpen}
@@ -670,9 +645,9 @@ export function LiveTabs({
           key: tabKey(tab),
           label: tab.label,
           icon: tab.icon,
-          count: tab.count ?? null,
+          count: null,
           locked: tab.locked ? <Lock aria-label={frozenLabel} role="img" /> : undefined,
-          tools: toolTabOf(tab),
+          tools: toolsOf(tab),
         }))}
         activeKey={activeKey}
         onOpenTab={(key) => {
@@ -723,7 +698,7 @@ export function LiveTabs({
       </div>
       <div ref={rowRef} className="flex h-full min-w-0 flex-1 items-center">
         {phone ? (
-          phonePicker
+          phoneBar
         ) : (
           <>
             <div
@@ -784,9 +759,7 @@ export function LiveTabs({
               brandId={brandId}
               tabOf={(key) => {
                 const tab = tabs.find((candidate) => tabKey(candidate) === key);
-                return tab
-                  ? { key, label: tab.label, icon: tab.icon, tools: toolTabOf(tab) }
-                  : null;
+                return tab ? { key, label: tab.label, icon: tab.icon, tools: toolsOf(tab) } : null;
               }}
             />
           </>
