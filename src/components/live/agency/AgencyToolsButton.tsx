@@ -3,8 +3,8 @@
 // The Live header's agency tool: one button that opens a sheet with the agency's views — the brand
 // portfolio (F41), the handoff tour (F44), a spoken rule (F43), a session from a call (F38) and the
 // network benchmarks (F42, V3: agency only until legal signs off), and the Granola call picker (each person's own calls; Continuum staff also the team's). Entering another brand from the
-// portfolio switches the active brand and opens its dashboard (Live for a beta brand, the classic
-// Home otherwise); a canvas a view built opens on the page behind the sheet. A call in progress
+// portfolio switches the active brand and opens its dashboard (Live, or its not-yet state for a
+// brand Live is not open to); a canvas a view built opens on the page behind the sheet. A call in progress
 // («Escuchar llamada») lives on the board's top bar, not here (calllive, 2026-12-28).
 
 import { useState } from 'react';
@@ -173,10 +173,7 @@ function AgencyTools({
         <TabsTrigger value="granola">{words.granola}</TabsTrigger>
       </TabsList>
       <TabsContent value="brands" className="pt-3">
-        <AgencyPortfolio
-          onOpenBrand={(id) => void enterBrand(id)}
-          onOpenClassic={(id) => void enterBrand(id)}
-        />
+        <AgencyPortfolio onOpenBrand={(id) => void enterBrand(id)} />
       </TabsContent>
       <TabsContent value="handoff" className="pt-3">
         <HandoffPanel brandId={brandId} onOpenCanvas={onOpenCanvas} />

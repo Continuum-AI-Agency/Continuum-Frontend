@@ -1,26 +1,27 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { LiveTab } from '@/components/live/header/LiveHeader';
+import { LiveNotOpen } from '@/components/live/shell/LiveNotOpen';
 import { LiveShell } from '@/components/live/shell/LiveShell';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { hintNamesBrand, LIVE_CANVAS_HINT_COOKIE } from '@/lib/live/canvasHint';
 import { readLiveCanvasesOnServer, readLiveNowOnServer } from '@/lib/live/now.server';
 import { resolveInitialMetaAdAccountId } from '@/lib/paid-media/accountId';
 import { fetchAssignedAdAccounts } from '@/lib/paid-media/paid-media-data.server.ts';
-import { ClassicHome } from './ClassicHome';
 import { LiveMessages } from './LiveMessages';
 
 // /dashboard is Live: the canvas the agents feed (Now) and the conversations that fed it
 // (Sessions). Live speaks the reader's Live language (LiveMessages): English unless they chose
-// Spanish. When the Backend says Live is not on for this brand (or does not serve Live), the
-// classic Home renders instead.
+// Spanish. It is every brand's home (owner, 2027-01-01: the old Inicio is gone): when the Backend
+// says Live is not open for this brand yet (or does not serve Live), Live's not-yet state renders
+// (LiveNotOpen), never the old Inicio and never a blank page.
 //
 // Two ways to send Live (speed lever 4):
 //   - The browser keeps a canvas for this brand (the `continuum-live-canvas` hint, canvasHint.ts):
 //     the shell goes out at once, without waiting for the Backend. The board reads start here and
 //     stream to the page as promises (LiveShell `serverReads`); meanwhile the browser paints the
 //     canvas it kept, and the reads reconcile it. A refusal heard then sends the page back here
-//     without the hint, where the classic Home is decided.
+//     without the hint, where the not-yet state is decided.
 //   - Otherwise (a first visit on this browser) the Now read happens here, so the page knows Live
 //     is on and the canvas paints from the HTML. The tab row's read starts beside it either way.
 
@@ -62,13 +63,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   if (live && (live.kind === 'not_enabled' || live.kind === 'not_deployed')) {
     return (
-      <ClassicHome
-        brandId={activeBrandId}
-        brandName={brandName}
-        userId={user?.id ?? null}
-        view={params?.view}
-        homeDraft={params?.homeDraft}
-      />
+      <LiveMessages>
+        <LiveNotOpen />
+      </LiveMessages>
     );
   }
 
