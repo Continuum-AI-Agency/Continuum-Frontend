@@ -239,7 +239,17 @@ export function ExecutionSheet({
                 {execution.title}
               </SheetTitle>
               <div className="flex flex-wrap items-center gap-[6px]">
-                <StatusPill status={execution.status} />
+                {setAside ? (
+                  <span
+                    className={exStatus('aside')}
+                    data-status="set_aside"
+                    data-testid="execute-sheet-status"
+                  >
+                    {copy.setAside[execution.approval.discardReason?.code ?? 'discarded']}
+                  </span>
+                ) : (
+                  <StatusPill status={execution.status} />
+                )}
                 <OriginChip source={execution.source} />
                 <InternalChip execution={execution} />
                 <CreditsChip execution={execution} />

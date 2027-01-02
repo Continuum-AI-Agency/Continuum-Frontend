@@ -174,6 +174,13 @@ const ES = {
     failed: 'Falló',
     undone: 'Deshecho',
   } satisfies Record<ExecutionStatus, string>,
+  /** The detail's pill for a plan set aside, by why it left (no reason: a person's «Descartar»). */
+  setAside: {
+    expired: 'Vencido',
+    replaced: 'Reemplazado',
+    no_longer_applies: 'Ya no aplica',
+    discarded: 'Descartado',
+  },
   blocked: 'Bloqueada',
   stepStatus: {
     pending: 'Pendiente',
@@ -451,6 +458,12 @@ const EN: ExecuteCopy = {
     done: 'Done',
     failed: 'Failed',
     undone: 'Undone',
+  },
+  setAside: {
+    expired: 'Expired',
+    replaced: 'Replaced',
+    no_longer_applies: 'No longer applies',
+    discarded: 'Discarded',
   },
   blocked: 'Blocked',
   stepStatus: {

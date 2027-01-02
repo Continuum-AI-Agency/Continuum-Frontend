@@ -285,4 +285,23 @@ describe('Ejecutar — a plan set aside', () => {
     expect(screen.queryByTestId('execute-sheet-approve')).toBeNull();
     expect(screen.queryByTestId('execute-sheet-submit')).toBeNull();
   });
+
+  it('its detail header names why it left, in a neutral pill, never «Pendiente»', async () => {
+    for (const [reason, label] of [
+      [{ code: 'expired' }, 'Vencido'],
+      [{ code: 'replaced' }, 'Reemplazado'],
+      [{ code: 'no_longer_applies' }, 'Ya no aplica'],
+      [undefined, 'Descartado'],
+    ] as const) {
+      extraActive = [setAside(reason)];
+      render(<Page />);
+      const done = await screen.findByTestId('execute-column-done');
+      fireEvent.click(await within(done).findByTestId('execute-card-set-aside'));
+      const pill = await screen.findByTestId('execute-sheet-status');
+      expect(pill.textContent).toBe(label);
+      expect(pill.getAttribute('data-status')).toBe('set_aside');
+      expect(pill.className).not.toContain('--live-chrome-neutral-soft');
+      cleanup();
+    }
+  });
 });
