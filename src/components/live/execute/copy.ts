@@ -1,5 +1,7 @@
 // The words Ejecutar says (the owner-approved mockup, 2026-12-15), in the two languages Live ships
-// in. Titles, names, reasons and step summaries arrive from the Backend in the brand's language.
+// in. Titles, names, reasons and step summaries arrive from the Backend in the brand's language,
+// and so do these words (FA3 a, 2027-01-02): the tab, the plan detail and the chat card all speak
+// the brand's language, whoever reads them, as the canvas does.
 
 import {
   type ExecutionCheck,
@@ -10,6 +12,7 @@ import {
   liveNumberFormat,
 } from '@continuum/contracts';
 import { useLocale } from 'next-intl';
+import { useLiveCanvasLocale } from '../shell/LiveLocaleProvider';
 
 export type ExecuteLocale = 'es' | 'en';
 
@@ -600,9 +603,14 @@ export function executeCopyFor(locale: ExecuteLocale): ExecuteCopy {
 }
 
 export function useExecuteCopy(): ExecuteCopy {
-  return executeCopyFor(executeLocaleOf(useLocale()));
+  return executeCopyFor(useExecuteLocale());
 }
 
+/**
+ * Ejecutar's language: the brand's (Live's canvas language), whoever reads it; the page's outside
+ * Live. The tab sits in Live's chrome, which speaks the reader's language, so it asks for the
+ * brand's instead of taking the page's.
+ */
 export function useExecuteLocale(): ExecuteLocale {
-  return executeLocaleOf(useLocale());
+  return executeLocaleOf(useLiveCanvasLocale(executeLocaleOf(useLocale())));
 }

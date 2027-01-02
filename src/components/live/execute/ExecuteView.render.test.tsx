@@ -380,3 +380,48 @@ describe('Ejecutar — a plan set aside', () => {
     );
   });
 });
+
+// FA3 (a), proposed 2027-01-02, not yet approved: all of Ejecutar speaks the brand's language, as
+// the card in the chat does, whoever reads it. The tab sits in Live's chrome, so without this a
+// Spanish reader of an English brand read Spanish labels around English plans and cards.
+describe('Ejecutar — in the brand’s language (FA3 a)', () => {
+  it('a Spanish reader of an English brand reads the board and the plan detail in English', async () => {
+    const { LiveLocaleProvider } = await import('../shell/LiveLocaleProvider');
+    extraActive = [
+      execution({ title: 'Raise the prospecting budget to $500 a day', language: 'en' }),
+    ];
+    const en = {
+      dashboard: (await import('../../../../messages/dashboard/en.json')).default,
+      common: (await import('../../../../messages/common/en.json')).default,
+    };
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <LiveLocaleProvider
+          locale="es"
+          messages={{ dashboard, common }}
+          canvas={{ locale: 'en', messages: en }}
+        >
+          <ExecuteView brandId={EXECUTE_BRAND_ID} now={EXECUTE_NOW} />
+        </LiveLocaleProvider>
+      </QueryClientProvider>,
+    );
+    const pending = await screen.findByTestId('execute-column-pending');
+    expect(within(pending).queryAllByText('Pending').length).toBeGreaterThan(0);
+    expect(within(pending).queryAllByText('Pendiente')).toHaveLength(0);
+    const card = within(pending)
+      .getAllByTestId('execute-card')
+      .find((c) => c.textContent?.includes('Raise the prospecting budget'));
+    if (!card) throw new Error('no pending plan');
+    fireEvent.click(card);
+    const sheet = await screen.findByTestId('execute-sheet');
+    expect(within(sheet).getByText('Plan detail')).toBeTruthy();
+    await waitFor(() =>
+      expect(within(sheet).getAllByTestId('execute-step-status')[0]?.textContent).toBe('Pending'),
+    );
+    expect(within(sheet).getByTestId('execute-sheet-approve-run').textContent).toBe(
+      'Approve and run',
+    );
+  });
+});
