@@ -6,7 +6,7 @@ import {
   VIDEO_EDITOR_OPS,
   type VideoEditorOpName,
 } from '@continuum/contracts';
-import { useTranslations as useUiTranslations } from 'next-intl';
+import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { RunVideoEditorOp } from '@/components/video-studio/types';
@@ -19,17 +19,14 @@ import {
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import type { EditorCommandDraft } from '../editorProjectV2AssemblyModel';
+import { timelineEditLabel } from './editLabels';
 import { type EditBuild, finalizeEdit } from './timelineEdits';
 
 type HistoryEntry = { label: string; beforeRevision: number; afterRevision: number };
 type UndoEntry = HistoryEntry & { appliedFingerprint: string };
 type RedoEntry = HistoryEntry & { redoFingerprint: string };
 
-const ACTOR_LABELS: Record<string, string> = {
-  agent: 'the agent',
-  system: 'Continuum',
-  user: 'another session',
-};
+const ACTORS = new Set(['agent', 'system', 'user']);
 
 const errorText = (error: unknown, fallback: string): string =>
   error instanceof Error ? error.message : fallback;
@@ -42,6 +39,7 @@ const errorText = (error: unknown, fallback: string): string =>
  */
 export function useEditorProject(projectId: string) {
   const translateUi = useUiTranslations('studio');
+  const locale = useUiLocale();
 
   const { show } = useToast();
   const [project, setProject] = useState<EditorProjectV2 | null>(null);
@@ -74,7 +72,10 @@ export function useEditorProject(projectId: string) {
         .eq('project_id', projectId)
         .eq('revision', revision)
         .maybeSingle();
-      const actor = ACTOR_LABELS[data?.actor_type ?? ''] ?? 'someone else';
+      const actorType = data?.actor_type ?? '';
+      const actor = translateUi('timelineActor', {
+        actor: ACTORS.has(actorType) ? actorType : 'other',
+      });
       show({
         title: translateUi('updated_by_value0_48c4da7f', { value0: String(actor) }),
         description:
@@ -98,7 +99,7 @@ export function useEditorProject(projectId: string) {
         if (active)
           show({
             title: translateUi('could_not_open_the_video_project_09f342ef'),
-            description: errorText(error, 'Project loading failed.'),
+            description: errorText(error, translateUi('timelineProjectLoadFailed')),
             variant: 'error',
           });
       });
@@ -212,8 +213,10 @@ export function useEditorProject(projectId: string) {
           return true;
         } catch (error) {
           show({
-            title: translateUi('value0_failed_afc83119', { value0: String(label) }),
-            description: errorText(error, 'The timeline could not be updated.'),
+            title: translateUi('value0_failed_afc83119', {
+              value0: timelineEditLabel(label, translateUi, locale),
+            }),
+            description: errorText(error, translateUi('timelineUpdateFailed')),
             variant: 'error',
           });
           await refresh().catch(() => undefined);
@@ -224,7 +227,7 @@ export function useEditorProject(projectId: string) {
       queue.current = next.then(() => undefined);
       return next;
     },
-    [commit, refresh, show, translateUi],
+    [commit, refresh, show, translateUi, locale],
   );
 
   const restore = useCallback(
@@ -279,7 +282,7 @@ export function useEditorProject(projectId: string) {
     } catch (error) {
       show({
         title: translateUi('undo_failed_c7abe568'),
-        description: errorText(error, 'Undo failed.'),
+        description: errorText(error, translateUi('undo_failed_c7abe568')),
         variant: 'error',
       });
     }
@@ -311,7 +314,7 @@ export function useEditorProject(projectId: string) {
     } catch (error) {
       show({
         title: translateUi('redo_failed_37647f61'),
-        description: errorText(error, 'Redo failed.'),
+        description: errorText(error, translateUi('redo_failed_37647f61')),
         variant: 'error',
       });
     }
