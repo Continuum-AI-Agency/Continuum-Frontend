@@ -25,8 +25,8 @@ import { revisionChanges, type VariantNode, variantLanes, variantTree } from './
 
 // A design import's variants come from its layers; an uploaded After Effects project cannot stand in.
 const DESIGN_FILE: Partial<Record<TemplateRevisionVariant['sourceKind'], string>> = {
-  photoshop: 'a Photoshop',
-  illustrator: 'an Illustrator',
+  photoshop: 'Photoshop',
+  illustrator: 'Illustrator',
 };
 
 const variantName = (variant: TemplateRevisionVariant) =>
@@ -116,11 +116,11 @@ export function VariantsPanel({
   const upload = (file: File | undefined) => {
     if (!file || busy || !selectedRevision || !selectedVariant) return;
     if (/\.aepx$/i.test(file.name)) {
-      setFailure('Save the XML project as .aep in After Effects before uploading.');
+      setFailure(translateUi('variantSaveAepxAsAep'));
       return;
     }
     if (!/\.(aep|aet|zip)$/i.test(file.name)) {
-      setFailure('Choose an After Effects .aep project, .aet template or ZIP package.');
+      setFailure(translateUi('variantChooseAeProject'));
       return;
     }
     void act('upload variant', async () => {
@@ -439,9 +439,9 @@ export function VariantsPanel({
       {selectedVariant && DESIGN_FILE[selectedVariant.sourceKind] ? (
         <div className="space-y-2 border-t pt-3 text-xs">
           <p>
-            {translateUi('this_template_is_built_from_8d44d0ff')}{' '}
-            {DESIGN_FILE[selectedVariant.sourceKind]}{' '}
-            {translateUi('file_make_a_variant_by_changing_its_bbfd99c9')}
+            {translateUi('variantBuiltFromDesignFile', {
+              app: String(DESIGN_FILE[selectedVariant.sourceKind]),
+            })}
           </p>
           {onEditLayers ? (
             <Button size="xs" variant="outline" onClick={onEditLayers}>
