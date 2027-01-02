@@ -103,7 +103,7 @@ const ES: CreativesCopy = {
   sentToInbox: 'En la bandeja: espera aprobación.',
   alreadyInInbox: 'Ya estaba en la bandeja.',
   openTask: 'Ya se aprobó: la tarea de renovación está abierta.',
-  optimizerSays: 'El Optimizer dice',
+  optimizerSays: 'El Optimizador dice',
   noBacking: 'Nada que enviar a la bandeja',
   renewalFailed: 'No se pudo enviar a la bandeja.',
   lifeListEmpty: 'Ningún anuncio activo tiene entrega para leer su vida.',

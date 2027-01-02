@@ -54,7 +54,7 @@ const ES = {
   kpiWorkedNote: 'medidos a 14 días',
   sections: 'Secciones',
   actions: 'Acciones',
-  actionsSub: 'Todo lo aprobado desde Acciones recomendadas, el Optimizer y el chat.',
+  actionsSub: 'Todo lo aprobado desde Acciones recomendadas, el Optimizador y el chat.',
   toDecide: (n: number) => `${n} por decidir`,
   toDecideAria: (n: number) => `Abrir las ${n} acciones recomendadas por decidir`,
   allSources: 'Todos los orígenes',
@@ -162,7 +162,7 @@ const ES = {
     live_chat: 'Jaina',
     mcp: 'Claude',
     recommended_actions: 'Acciones recomendadas',
-    optimizer: 'Optimizer',
+    optimizer: 'Optimizador',
     manual: 'Persona',
   } satisfies Record<ExecutionSource, string>,
   status: {

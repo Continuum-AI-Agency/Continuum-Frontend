@@ -15,7 +15,7 @@ const ES = {
       `Hiciste ${done} de ${of} hoy · lo hecho está en Ejecutar › Hecho`,
     and: 'y',
     planner: 'Planner',
-    optimizer: 'Optimizer',
+    optimizer: 'Optimizador',
     scout: 'Scout',
     claude: 'Claude',
     jaina: 'Jaina',
@@ -69,7 +69,7 @@ const ES = {
         ? `1 aprobación de tu conversación con ${agent}`
         : `${n} aprobaciones de tus conversaciones con ${agent}`,
     optimizerShort: (n: number) =>
-      n === 1 ? '1 cambio del Optimizer' : `${n} cambios del Optimizer`,
+      n === 1 ? '1 cambio del Optimizador' : `${n} cambios del Optimizador`,
     scoutShort: (n: number) => (n === 1 ? '1 alerta de Scout' : `${n} alertas de Scout`),
     approvals: (n: number) => (n === 1 ? '1 aprobación' : `${n} aprobaciones`),
   },
@@ -340,7 +340,7 @@ export type AhoraPlaceCopy = typeof ES;
 export const ahoraPlaceCopy = (locale: LiveLocale): AhoraPlaceCopy => (locale === 'es' ? ES : EN);
 
 const PROPER =
-  /^(Meta|Google|Facebook|Instagram|LinkedIn|TikTok|YouTube|Scout|Jaina|Claude|Optimizer)\b/;
+  /^(Meta|Google|Facebook|Instagram|LinkedIn|TikTok|YouTube|Scout|Jaina|Claude|Optimizer|Optimizador)\b/;
 
 /** A sentence's first letter in lower case, after «·» or inside a question; names keep theirs. */
 export function lowerFirst(text: string): string {

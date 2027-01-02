@@ -101,7 +101,7 @@ describe('ScoutOverlay', () => {
     expect(rows.length).toBe(rules.rules.length);
     const text = rows.map((row) => row.textContent ?? '').join('\n');
     for (const origin of new Set(rules.rules.map((rule) => rule.origin))) {
-      expect(text).toContain({ user: 'Tu chat', jaina: 'Jaina', optimizer: 'Optimizer' }[origin]);
+      expect(text).toContain({ user: 'Tu chat', jaina: 'Jaina', optimizer: 'Optimizador' }[origin]);
     }
     expect(text).toContain('Brand A');
     expect(screen.getByTestId('scout-alone').textContent).toContain('Nunca cambia una campaña');

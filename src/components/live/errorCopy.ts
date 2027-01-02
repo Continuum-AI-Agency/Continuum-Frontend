@@ -385,7 +385,7 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     en: 'That module flags no fatigue right now.',
   },
   no_portfolio: {
-    es: 'Esta marca no tiene un portafolio del Optimizer.',
+    es: 'Esta marca no tiene un portafolio del Optimizador.',
     en: 'This brand has no Optimizer portfolio.',
   },
   no_preview: { es: 'Primero haz la vista previa del cambio.', en: 'Preview the change first.' },
@@ -751,7 +751,7 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
   },
   // Ejecutar's Optimizer recommendations.
   optimizer_unavailable: {
-    es: 'El Optimizer no respondió y no cambió nada. Intenta de nuevo en un momento.',
+    es: 'El Optimizador no respondió y no cambió nada. Intenta de nuevo en un momento.',
     en: 'The Optimizer did not answer, and nothing changed. Try again in a moment.',
   },
   recommendation_gone: {

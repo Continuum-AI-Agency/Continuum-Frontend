@@ -32,7 +32,7 @@ export type PlannerLiveCopy = {
 
 const COPY: Record<OrganicLocale, PlannerLiveCopy> = {
   es: {
-    openPlanner: 'Abrir el planner',
+    openPlanner: 'Abrir el Planner',
     rescheduleTitle: (title) => `Reprogramar «${title}»`,
     pickMoment: 'Elige cuándo sale.',
     tiktokLimit: 'TikTok deja que esta cuenta publique otra vez cuando pasan 24 horas.',
@@ -51,13 +51,13 @@ const COPY: Record<OrganicLocale, PlannerLiveCopy> = {
     confirmedOnReread: (time) => `Confirmada al releer · ${time}`,
     notRescheduled: 'No se reprogramó.',
     refusal: {
-      unconfirmed: 'No sabemos si salió: revísala en el planner antes de darle otra fecha.',
-      stale_state: 'La publicación cambió mientras la mirabas. Ábrela en el planner.',
-      invalid_state: 'Esta publicación ya no está en «No salió». Ábrela en el planner.',
+      unconfirmed: 'No sabemos si salió: revísala en el Planner antes de darle otra fecha.',
+      stale_state: 'La publicación cambió mientras la mirabas. Ábrela en el Planner.',
+      invalid_state: 'Esta publicación ya no está en «No salió». Ábrela en el Planner.',
       approval_chain_required:
-        'Esta marca pide una aprobación antes de programar. Ábrela en el planner.',
-      not_applied: 'No pudimos confirmar que quedó programada. Revisa la tarjeta en el planner.',
-      write_failed: 'No se pudo programar. Ábrela en el planner.',
+        'Esta marca pide una aprobación antes de programar. Ábrela en el Planner.',
+      not_applied: 'No pudimos confirmar que quedó programada. Revisa la tarjeta en el Planner.',
+      write_failed: 'No se pudo programar. Ábrela en el Planner.',
       day_in_past: 'Ese día y hora ya pasaron; elige otro.',
     },
     legend: 'Estados',

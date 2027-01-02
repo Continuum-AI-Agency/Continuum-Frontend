@@ -6,7 +6,10 @@
 // the button there is a loop. Those runs are over, and the honest next step is to ask again.
 
 import { UIMessageStreamError } from 'ai';
-import { loadFailureMessage } from '@/lib/api/loadFailure';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+import { loadFailureMessage, localizedLoadFailure } from '@/lib/api/loadFailure';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 export type JainaRunFailureNotice = {
   text: string;
@@ -22,12 +25,30 @@ export const INTERRUPTED_RUN_TEXT =
 export const CANCELLED_RUN_TEXT =
   'This run was stopped before Jaina finished. Ask again to get a fresh answer.';
 
-export function jainaRunFailureNotice(error: unknown): JainaRunFailureNotice {
+/** The notice in the reader's language when `uiTranslate` (the chat's `scale` messages) is given;
+ *  the English words otherwise. */
+export function jainaRunFailureNotice(
+  error: unknown,
+  uiTranslate?: ScaleCopy,
+): JainaRunFailureNotice {
   if (UIMessageStreamError.isInstance(error)) {
-    return { text: INTERRUPTED_RUN_TEXT, canResume: false };
+    return {
+      text: uiTranslate ? uiTranslate('jainaRunInterrupted') : INTERRUPTED_RUN_TEXT,
+      canResume: false,
+    };
   }
   if (error instanceof Error && RUN_CANCELLED.test(error.message.trim())) {
-    return { text: CANCELLED_RUN_TEXT, canResume: false };
+    return {
+      text: uiTranslate ? uiTranslate('jainaRunCancelled') : CANCELLED_RUN_TEXT,
+      canResume: false,
+    };
   }
-  return { text: loadFailureMessage("Jaina's answer", error), canResume: true };
+  return {
+    text: uiTranslate
+      ? localizedLoadFailure(uiTranslate('jainaAnswerLoadFailed'), error, (cause) =>
+          uiTranslate('loadFailureWhy', { cause }),
+        )
+      : loadFailureMessage("Jaina's answer", error),
+    canResume: true,
+  };
 }

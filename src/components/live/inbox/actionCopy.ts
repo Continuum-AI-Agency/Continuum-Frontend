@@ -46,7 +46,7 @@ const ES: ActionFlowCopy = {
     jaina: 'Jaina',
     organic: 'Jaina',
     mcp: 'Claude (MCP)',
-    optimizer: 'Optimizer',
+    optimizer: 'Optimizador',
     watchman: 'Scout',
     user: 'Una persona',
   },

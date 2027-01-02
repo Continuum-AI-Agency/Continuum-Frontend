@@ -43,11 +43,13 @@ export default async function ChatRoute({ searchParams }: ChatRouteProps) {
   const asked = one(params.prompt);
   const prompt =
     asked === CAD_PROMPT ? (await getTranslations('navigation'))('navChatPromptCad') : asked;
+  // A brand the context does not list yet still gets a name, in the reader's language.
+  const brandName = brand?.name ?? (await getTranslations('scale'))('jainaUntitledBrand');
 
   return (
     <JainaPage
       brandId={activeBrandId}
-      brandName={brand?.name ?? 'Untitled brand'}
+      brandName={brandName}
       userId={user?.id ?? null}
       plans={jainaPlansOf(brandAccess)}
       sessionId={fresh ? null : one(params.sessionId)}

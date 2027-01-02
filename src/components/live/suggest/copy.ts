@@ -73,7 +73,7 @@ const ES: SuggestCopy = {
   },
   unread: (sources) => `No pude leer: ${sources.join(', ')}.`,
   unreadSource: {
-    action_outcomes: 'las acciones del Optimizer',
+    action_outcomes: 'las acciones del Optimizador',
     decisions: 'las decisiones pendientes',
     cost_moves: 'los costos por resultado',
     watchman_alerts: 'las alertas de Scout',
