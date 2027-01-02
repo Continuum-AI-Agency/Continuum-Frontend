@@ -1,22 +1,26 @@
-// "Easy Fit · Altas": the pilot label, when the payload was computed, how far each source's
-// data reaches ("Peaking: datos al 1-nov"), and a banner in words when a source is behind.
+// "<brand> · Altas": the brand's own name and the pilot label, when the payload was computed,
+// how far each source's data reaches ("Peaking: datos al 1-nov"), and a banner in words when a
+// source is behind.
 
-import type { EasyfitDashboardResponse, EasyfitSource } from '@continuum/contracts';
 import type { ReactNode } from 'react';
 import { TriangleAlert } from '@/components/icons';
 import { Pill } from '@/components/kibo-ui/pill';
+import type { ClientCrmDashboardResponse, ClientCrmSource } from '@/lib/api/clientCrm.contracts';
+import { CLIENT_CRM_TIME_ZONE } from './crmBrand';
 import { formatDay, formatTimestamp } from './dashboardFormat';
-import { EASYFIT_TIME_ZONE } from './easyfitBrand';
 import { useDashboardCopy } from './i18n/useDashboardLocale';
 import { StatusChip } from './parts/StatusChip';
 
-const SOURCE_ORDER: readonly EasyfitSource[] = ['poliwin', 'peaking', 'meta', 'google'];
+const SOURCE_ORDER: readonly ClientCrmSource[] = ['poliwin', 'peaking', 'meta', 'google'];
 
 export function DashboardHeader({
   meta,
+  brandName,
   action,
 }: {
-  meta: EasyfitDashboardResponse['meta'];
+  meta: ClientCrmDashboardResponse['meta'];
+  /** The brand's name as the app knows it; null shows the module title alone. */
+  brandName: string | null;
   action?: ReactNode;
 }) {
   const { locale, t } = useDashboardCopy();
@@ -28,10 +32,10 @@ export function DashboardHeader({
   return (
     <header className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h1 className="text-xl font-semibold tracking-tight">{t.header.title}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{t.header.title(brandName)}</h1>
         <Pill>{t.header.pilot}</Pill>
         <span className="text-xs text-muted-foreground" data-testid="dashboard-updated">
-          {t.header.updated(formatTimestamp(meta.generated_at, locale, EASYFIT_TIME_ZONE))}
+          {t.header.updated(formatTimestamp(meta.generated_at, locale, CLIENT_CRM_TIME_ZONE))}
         </span>
         {action ? <span className="ms-auto">{action}</span> : null}
       </div>

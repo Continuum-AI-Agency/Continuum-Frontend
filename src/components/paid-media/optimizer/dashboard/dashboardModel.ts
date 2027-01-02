@@ -1,9 +1,9 @@
 import {
-  type EasyfitChipThreshold,
-  type EasyfitChipThresholds,
-  type EasyfitPilotConfig,
-  easyfitChipThresholdsSchema,
-} from '@continuum/contracts';
+  type ClientCrmChipThreshold,
+  type ClientCrmChipThresholds,
+  type ClientCrmPilotConfig,
+  clientCrmChipThresholdsSchema,
+} from '@/lib/api/clientCrm.contracts';
 
 // Pure rules of the Marca Uno dashboard (docs/02 and docs/05 of the module package): when a
 // month counts as closed, which cost earns a green or red chip, and the "¿Llegamos a las
@@ -48,7 +48,7 @@ export type ChipTone = 'good' | 'warn' | 'bad' | 'neutral';
 
 /** A cost against its chip thresholds: at or below `verde_max` is green, at or above
  *  `rojo_min` is red, between them carries no colour (docs/05). */
-export function costTone(value: number, threshold: EasyfitChipThreshold): ChipTone {
+export function costTone(value: number, threshold: ClientCrmChipThreshold): ChipTone {
   if (value <= threshold.verde_max) return 'good';
   if (value >= threshold.rojo_min) return 'bad';
   return 'neutral';
@@ -56,8 +56,8 @@ export function costTone(value: number, threshold: EasyfitChipThreshold): ChipTo
 
 /** The chip thresholds the pilot config sets, or the contract's docs/05 defaults until the
  *  config has loaded. */
-export function chipThresholds(config: EasyfitPilotConfig | null): EasyfitChipThresholds {
-  return config?.piloto.umbrales_chip ?? easyfitChipThresholdsSchema.parse(undefined);
+export function chipThresholds(config: ClientCrmPilotConfig | null): ClientCrmChipThresholds {
+  return config?.piloto.umbrales_chip ?? clientCrmChipThresholdsSchema.parse(undefined);
 }
 
 // ---------- simulator ----------

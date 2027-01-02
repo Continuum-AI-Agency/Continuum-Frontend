@@ -2,12 +2,12 @@
 // module updates itself (docs/05 §9). The action texts are config data and keep the language
 // they were written in.
 
-import type { EasyfitPilotConfig } from '@continuum/contracts';
+import type { ClientCrmPilotConfig } from '@/lib/api/clientCrm.contracts';
 import { useDashboardCopy } from '../i18n/useDashboardLocale';
 import { Block, Note, ViewGrid, ViewLead } from '../parts/layout';
 import { StatusChip } from '../parts/StatusChip';
 
-export function PlanView({ plan }: { plan: EasyfitPilotConfig['plan'] | null }) {
+export function PlanView({ plan }: { plan: ClientCrmPilotConfig['plan'] | null }) {
   const { t } = useDashboardCopy();
   const actions = plan ?? [];
 

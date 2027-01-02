@@ -2,10 +2,10 @@
 // and the last complete month the KPIs report on. Pure, so the month cards and KPIs are
 // tested without rendering.
 
-import type { EasyfitDashboardPayload } from '@continuum/contracts';
+import type { ClientCrmDashboardPayload } from '@/lib/api/clientCrm.contracts';
 import { type MonthState, monthState, percentChange } from './dashboardModel';
 
-type HistoryRow = EasyfitDashboardPayload['historico'][number];
+type HistoryRow = ClientCrmDashboardPayload['historico'][number];
 
 export type PilotMonth = {
   month: string;
@@ -28,7 +28,7 @@ export type PilotMonth = {
 };
 
 /** The pilot's months, each with the actuals the payload has for it (zero before it starts). */
-export function pilotMonths(payload: EasyfitDashboardPayload, asOfDate: string): PilotMonth[] {
+export function pilotMonths(payload: ClientCrmDashboardPayload, asOfDate: string): PilotMonth[] {
   const { piloto, historico, mes_en_curso: current, proyeccion } = payload;
   return piloto.meses.map((month, index) => {
     const history = historico.find((row) => row.mes === month);
@@ -53,7 +53,10 @@ export function pilotMonths(payload: EasyfitDashboardPayload, asOfDate: string):
   });
 }
 
-export function pilotTotals(payload: EasyfitDashboardPayload): { signups: number; budget: number } {
+export function pilotTotals(payload: ClientCrmDashboardPayload): {
+  signups: number;
+  budget: number;
+} {
   const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
   return { signups: sum(payload.piloto.objetivo), budget: sum(payload.piloto.presupuesto) };
 }
@@ -71,7 +74,7 @@ export type LastMonthKpis = {
 };
 
 /** The KPIs read the last complete month before the one in course, and the month before it. */
-export function lastMonthKpis(payload: EasyfitDashboardPayload): LastMonthKpis | null {
+export function lastMonthKpis(payload: ClientCrmDashboardPayload): LastMonthKpis | null {
   const complete = payload.historico.filter((row) => row.mes < payload.meta.mes_en_curso);
   const last: HistoryRow | undefined = complete[complete.length - 1];
   if (!last) return null;
@@ -91,7 +94,7 @@ export function lastMonthKpis(payload: EasyfitDashboardPayload): LastMonthKpis |
 }
 
 /** The latest click cohort's cost per contact, the simulator's starting point. */
-export function latestCostPerContact(payload: EasyfitDashboardPayload): number | null {
+export function latestCostPerContact(payload: ClientCrmDashboardPayload): number | null {
   const cohort = payload.cohortes[payload.cohortes.length - 1];
   if (!cohort || cohort.contactos === 0) return null;
   return Math.round(cohort.inversion / cohort.contactos);

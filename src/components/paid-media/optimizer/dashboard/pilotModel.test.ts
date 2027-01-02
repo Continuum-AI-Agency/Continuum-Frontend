@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { payloadFixture } from './__fixtures__/easyfitPayload';
+import { payloadFixture } from './__fixtures__/clientCrmPayload';
 import { lastMonthKpis, latestCostPerContact, pilotMonths, pilotTotals } from './pilotModel';
 
 describe('pilotMonths', () => {

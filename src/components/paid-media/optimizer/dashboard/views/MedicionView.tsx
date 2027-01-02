@@ -1,7 +1,10 @@
 // Medición: the pilot's measurement rules, the open measurement gaps, weekly contacts by ad
 // account (stacked) and the quality of each account's contacts (docs/05 §8).
 
-import type { EasyfitDashboardPayload } from '@continuum/contracts';
+import {
+  CLIENT_CRM_OWN_AD_ACCOUNT,
+  type ClientCrmDashboardPayload,
+} from '@/lib/api/clientCrm.contracts';
 import { formatNumber, formatPct } from '../dashboardFormat';
 import { useDashboardCopy } from '../i18n/useDashboardLocale';
 import { type ChartSeries, ColumnChart } from '../parts/ColumnChart';
@@ -9,15 +12,12 @@ import { DataTable } from '../parts/DataTable';
 import { Block, FindingCard, FindingGrid, ViewGrid, ViewLead } from '../parts/layout';
 import { SERIES_COLOR } from '../parts/palette';
 
-/** The account the payload names for the brand's own ads; every other one is "the other". */
-const OWN_ACCOUNT = 'Easyfit';
-
-export function MedicionView({ payload }: { payload: EasyfitDashboardPayload }) {
+export function MedicionView({ payload }: { payload: ClientCrmDashboardPayload }) {
   const { locale, t } = useDashboardCopy();
   const count = (value: number | null) => formatNumber(value, locale);
   const weekly = payload.mix_semanal;
   const accountLabel = (account: string) =>
-    account === OWN_ACCOUNT ? t.medicion.accountEasyfit : t.medicion.accountOther;
+    account === CLIENT_CRM_OWN_AD_ACCOUNT ? t.medicion.accountOwn : t.medicion.accountOther;
   const series: ChartSeries[] = Object.entries(weekly.series).map(([account, values], index) => ({
     kind: 'bar',
     label: accountLabel(account),

@@ -1128,10 +1128,10 @@ describe('a dark account speaks once: the G12 account card stands alone', () => 
   const suppressed = (r: PlatformSignalsEvaluation) =>
     r.abstentions.filter((a) => a.suppressedBy === 'G12');
 
-  test('Easy Fit 2026 as read live on 2026-10-06: ONE G12 card, GA1 EASY’s coverage held back by name', () => {
-    const recorded = loadFixture<PlatformSignals>('google-easyfit2026-signals-dark.json');
+  test('Marca Uno 2026 as read live on 2026-10-06: ONE G12 card, GA1 EASY’s coverage held back by name', () => {
+    const recorded = loadFixture<PlatformSignals>('google-marcauno2026-signals-dark.json');
     const signals = PlatformSignalsSchema.parse(recorded.data);
-    const pmax = googleCampaign('easyfit2026', '24298408295').snapshot;
+    const pmax = googleCampaign('marcauno2026', '24298408295').snapshot;
     const r = evaluate(
       signals,
       ctx({ cpaTarget: { amount: 200, currency: 'MXN' }, snapshots: [pmax] }),

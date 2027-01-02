@@ -147,10 +147,10 @@ already reachable).
    - The Forge odds-sheet benches read `FORGE_ODDS_SHEET_*` (including
      `FORGE_ODDS_SHEET_CARD_B_TEMPLATE`, the Card B template title) and
      `ODDS_SHEET_TEXT_LIMIT_*` (formerly named after the client).
-   - The client-module benches keep their own names until the module is renamed
-     with the Backend: `EASYFIT_LEDGER_BRAND_ID` (shared with the Backend's
-     `optimizer:e2e:bench`) and `EASYFIT_BENCH_HOST` / `EASYFIT_BENCH_BRANDS`.
-     Their defaults come from `@continuum/contracts`.
+   - The client-module benches read `CLIENT_CRM_BENCH_HOST` / `CLIENT_CRM_BENCH_BRANDS`, and
+     the brand variable they share with the Backend's `optimizer:e2e:bench`, whose name is
+     `CLIENT_CRM_LEDGER_BRAND_ENV` in `src/lib/api/clientCrm.contracts.ts` until the module is
+     renamed with the Backend. Their defaults come from `@continuum/contracts`.
 
    The values live with the team's bench secrets, not here. Specs that assert copy
    or campaign names from a specific client were neutralized too; point them at

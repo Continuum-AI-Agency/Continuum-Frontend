@@ -3027,7 +3027,7 @@
             }
           },
           {
-            "term": "easy fit",
+            "term": "marca uno",
             "campaign_id": "20775796216",
             "ad_group_id": "155765678139",
             "status": "NONE",
@@ -3040,7 +3040,7 @@
             }
           },
           {
-            "term": "easy fit cerca de mi",
+            "term": "marca uno cerca de mi",
             "campaign_id": "20775796216",
             "ad_group_id": "156451805980",
             "status": "NONE",
@@ -3053,7 +3053,7 @@
             }
           },
           {
-            "term": "easy fit sucursales guadalajara",
+            "term": "marca uno sucursales guadalajara",
             "campaign_id": "20775796216",
             "ad_group_id": "155765678139",
             "status": "NONE",
@@ -17345,7 +17345,7 @@
             "criterion_id": "305985304246",
             "ad_group_id": "155765678139",
             "campaign_id": "20775796216",
-            "text": "Easyfit",
+            "text": "Marcauno",
             "match_type": "BROAD",
             "status": "ENABLED",
             "negative": true,

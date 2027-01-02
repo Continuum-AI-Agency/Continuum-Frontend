@@ -10,8 +10,11 @@
 // against any other stack proves nothing.
 
 import { resolve } from 'node:path';
-import { EASYFIT_DATASET_BRAND_ID } from '@continuum/contracts';
 import { loadEnvConfig } from '@next/env';
+import {
+  CLIENT_CRM_DATASET_BRAND_ID,
+  CLIENT_CRM_LEDGER_BRAND_ENV,
+} from '@/lib/api/clientCrm.contracts';
 import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 
 const FRONTEND_ROOT = resolve(__dirname, '..');
@@ -20,11 +23,11 @@ export type ProdSupabasePin = { url: string; publishableKey: string; serviceRole
 
 /** The one Marca Uno brand row the bench reads. Declared, not discovered: the bench user's
  *  active brand moved between runs and parity measured c1e00001 (Meta + Google) on one commit
- *  and c1e00002 (Meta only) on the next. Named and defaulted like optimizer:e2e:bench's
- *  EASYFIT_LEDGER_BRAND_ID, so both benches read one account. The default comes from the
- *  contracts so this public file does not repeat the id. */
+ *  and c1e00002 (Meta only) on the next. Named (CLIENT_CRM_LEDGER_BRAND_ENV) and defaulted like
+ *  optimizer:e2e:bench's brand variable, so both benches read one account. The default comes
+ *  from the contracts so this public file does not repeat the id. */
 export const PARITY_BRAND_ID =
-  process.env.EASYFIT_LEDGER_BRAND_ID?.trim() || EASYFIT_DATASET_BRAND_ID;
+  process.env[CLIENT_CRM_LEDGER_BRAND_ENV]?.trim() || CLIENT_CRM_DATASET_BRAND_ID;
 
 export function pinProdSupabase(): ProdSupabasePin {
   try {

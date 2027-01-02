@@ -3,7 +3,7 @@
 // The solver used to target `pool × score ÷ Σscore`, which ignores the current budget: when the
 // cheapest ad sets already hold most of the money (exactly what Meta does with its winners),
 // their "share" came out below what they had and the engine cut them to fund pricier ones.
-// The fixture is the real 2026-10-13 cycle of Easy Fit's "Conversaciones Whatsapp" portfolio
+// The fixture is the real 2026-10-13 cycle of Marca Uno's "Conversaciones Whatsapp" portfolio
 // (1,200 MXN/day, conversations): it cut ALEIRA (34.6 MXN per conversation, the cheapest) by 8 %
 // and raised ITESO (50.1) by 25 %. Windows are rebuilt from that cycle's per-window scores and
 // its 14-day event counts (d7 ≈ half, d3 ≈ 3/14).
@@ -101,7 +101,7 @@ test('Meta: the learning stage the read carries decides, the conversion proxy on
   expect(classifyStatus(noRead, cfg)).toBe('learning');
 });
 
-// G5: the same rule on Google. b9cebbcf ("Leads // Google Ads only", Easy Fit, 670 MXN/day) on
+// G5: the same rule on Google. b9cebbcf ("Leads // Google Ads only", Marca Uno, 670 MXN/day) on
 // its 2026-10-16 cycle, rebuilt day by day from optimizer.entity_daily (latest as_of, counted
 // leads): Search Octubre spent 2,329.92 MXN for 3 leads (776.64 each), PMax 2,158.74 for 22.97
 // (93.98). Both started 2026-10-08, so on that day they were 8 days old — past the 3-day lock,
@@ -119,7 +119,7 @@ const leadWin = (spend: number, leads: number): WindowMetrics => ({
 const googleB9 = (over: Partial<AdSetSnapshot> = {}): AdSetSnapshot[] => [
   {
     id: '24321097869',
-    name: 'Search | Octubre | Easy Fit',
+    name: 'Search | Octubre | Marca Uno',
     status: 'active',
     currentBudget: 350,
     ageDays: 8,
@@ -131,7 +131,7 @@ const googleB9 = (over: Partial<AdSetSnapshot> = {}): AdSetSnapshot[] => [
   },
   {
     id: '24321868026',
-    name: 'PMax | Octubre | Easy Fit | Leads',
+    name: 'PMax | Octubre | Marca Uno | Leads',
     status: 'active',
     currentBudget: 320,
     ageDays: 8,

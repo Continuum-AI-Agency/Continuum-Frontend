@@ -2,10 +2,10 @@
 // cost?" — month cards, six KPIs, the two history charts, the simulator, then the findings.
 
 import type {
-  EasyfitDashboardPayload,
-  EasyfitOfertasConfig,
-  EasyfitPilotConfig,
-} from '@continuum/contracts';
+  ClientCrmDashboardPayload,
+  ClientCrmOfertasConfig,
+  ClientCrmPilotConfig,
+} from '@/lib/api/clientCrm.contracts';
 import {
   axisMonthLabels,
   formatMonth,
@@ -31,7 +31,7 @@ import { lastMonthKpis, latestCostPerContact, pilotMonths, pilotTotals } from '.
 import { PilotMonthCards } from './PilotMonthCards';
 import { PilotSimulator } from './PilotSimulator';
 
-type Severity = EasyfitDashboardPayload['hallazgos'][number]['severidad'];
+type Severity = ClientCrmDashboardPayload['hallazgos'][number]['severidad'];
 
 const SEVERITY_TONE: Record<Severity, ChipTone> = {
   critica: 'bad',
@@ -41,7 +41,7 @@ const SEVERITY_TONE: Record<Severity, ChipTone> = {
 };
 
 /** The simulator's three offer classes, from the pilot's offer config (docs/05 §1). */
-function simulatorRates(offers: EasyfitOfertasConfig | null): SimulatorRates | null {
+function simulatorRates(offers: ClientCrmOfertasConfig | null): SimulatorRates | null {
   const rates = offers?.tasas_historicas;
   const dayPass = rates?.daypass_dias_gratis?.altas_x100;
   const annual = rates?.anualidad?.altas_x100;
@@ -55,10 +55,10 @@ export function PilotoView({
   asOfDate,
   config,
 }: {
-  payload: EasyfitDashboardPayload;
+  payload: ClientCrmDashboardPayload;
   asOfDate: string;
   /** The pilot config; the simulator and the Meta share goal wait for it. */
-  config: EasyfitPilotConfig | null;
+  config: ClientCrmPilotConfig | null;
 }) {
   const { locale, t } = useDashboardCopy();
   const months = pilotMonths(payload, asOfDate);

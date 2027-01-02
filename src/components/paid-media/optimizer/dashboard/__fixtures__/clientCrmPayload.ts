@@ -6,21 +6,32 @@
 // findings are illustrative values, not engine output.
 
 import {
-  adaptEasyfitPrototypeKeys,
-  type EasyfitDashboardPayload,
-  type EasyfitDashboardResponse,
-  type EasyfitPilotConfig,
-  easyfitDashboardPayloadSchema,
-  easyfitPilotConfigSchema,
-} from '@continuum/contracts';
+  adaptClientCrmPrototypeKeys,
+  CLIENT_CRM_OWN_AD_ACCOUNT,
+  type ClientCrmDashboardPayload,
+  type ClientCrmDashboardResponse,
+  type ClientCrmPilotConfig,
+  clientCrmDashboardPayloadSchema,
+  clientCrmPilotConfigSchema,
+} from '@/lib/api/clientCrm.contracts';
 import pilot from './data_piloto.json';
-import supporting from './data_v1.json';
+import prototype from './data_v1.json';
+
+/** The JSON names the brand's own ad account with a placeholder; the payload carries the class
+ *  the contract gives that account, so the fixture swaps it in wherever it is a whole value or key. */
+const FIXTURE_OWN_ACCOUNT = 'Marcauno';
+const supporting: typeof prototype = JSON.parse(
+  JSON.stringify(prototype).replaceAll(
+    JSON.stringify(FIXTURE_OWN_ACCOUNT),
+    JSON.stringify(CLIENT_CRM_OWN_AD_ACCOUNT),
+  ),
+);
 
 const { nov_en_curso: current, oct_quincenas: fortnights } = pilot;
 
-export const payloadFixture: EasyfitDashboardPayload = easyfitDashboardPayloadSchema.parse({
-  ...adaptEasyfitPrototypeKeys(pilot),
-  ...adaptEasyfitPrototypeKeys({
+export const payloadFixture: ClientCrmDashboardPayload = clientCrmDashboardPayloadSchema.parse({
+  ...adaptClientCrmPrototypeKeys(pilot),
+  ...adaptClientCrmPrototypeKeys({
     tiempos: supporting.tiempos,
     edad_inversion_vs_altas: supporting.edad_inversion_vs_altas,
     mix_semanal_oct: supporting.mix_semanal_oct,
@@ -71,7 +82,7 @@ export const payloadFixture: EasyfitDashboardPayload = easyfitDashboardPayloadSc
   ],
 });
 
-export const responseFixture: EasyfitDashboardResponse = {
+export const responseFixture: ClientCrmDashboardResponse = {
   payload: payloadFixture,
   meta: {
     generated_at: '2026-11-01T07:40:00-06:00',
@@ -86,7 +97,7 @@ export const responseFixture: EasyfitDashboardResponse = {
 };
 
 /** config/piloto.json + config/ofertas.json + config/sucursales.json of the package, plus a plan. */
-export const configFixture: EasyfitPilotConfig = easyfitPilotConfigSchema.parse({
+export const configFixture: ClientCrmPilotConfig = clientCrmPilotConfigSchema.parse({
   piloto: {
     brand_id: '00000000-0000-4000-8000-0000000c1e01',
     zona_horaria: 'America/Mexico_City',
@@ -94,7 +105,7 @@ export const configFixture: EasyfitPilotConfig = easyfitPilotConfigSchema.parse(
     fuente_altas: 'poliwin',
     sucursales: ['Aleira', 'Ávila Camacho', 'Cañadas', 'ITESO'],
     plataformas_con_gasto: [
-      { plataforma: 'meta', account_id: 'act_700000000001009', nombre: 'Easyfit' },
+      { plataforma: 'meta', account_id: 'act_700000000001009', nombre: 'Marcauno' },
       { plataforma: 'google_ads', account_id: '7000001004', nombre: 'Marca Uno 2026' },
     ],
     cuentas_meta_a_vigilar: [],

@@ -4,43 +4,47 @@
 // once a day (07:40 Mexico City), so a long freshness window is honest; the config is what
 // the edit panel writes, and a save replaces the cached copy with the server's answer.
 
-import type { EasyfitPilotConfig } from '@continuum/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { getEasyfitConfig, getEasyfitDashboard, putEasyfitConfig } from '@/lib/api/easyfit.client';
+import {
+  getClientCrmConfig,
+  getClientCrmDashboard,
+  putClientCrmConfig,
+} from '@/lib/api/clientCrm.client';
+import type { ClientCrmPilotConfig } from '@/lib/api/clientCrm.contracts';
 import { isAdminUser } from '@/lib/brands/brand-switcher-utils';
 import { useBrandRole } from '@/lib/library/useBrandRole';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 
-export const easyfitQueryKeys = {
-  dashboard: (brandId: string) => ['easyfit', 'dashboard', brandId] as const,
-  config: (brandId: string) => ['easyfit', 'config', brandId] as const,
+export const clientCrmQueryKeys = {
+  dashboard: (brandId: string) => ['client-crm', 'dashboard', brandId] as const,
+  config: (brandId: string) => ['client-crm', 'config', brandId] as const,
 };
 
-export function useEasyfitDashboard(brandId: string) {
+export function useClientCrmDashboard(brandId: string) {
   return useQuery({
-    queryKey: easyfitQueryKeys.dashboard(brandId),
-    queryFn: ({ signal }) => getEasyfitDashboard(brandId, signal),
+    queryKey: clientCrmQueryKeys.dashboard(brandId),
+    queryFn: ({ signal }) => getClientCrmDashboard(brandId, signal),
     staleTime: FIFTEEN_MINUTES,
   });
 }
 
-export function useEasyfitConfig(brandId: string) {
+export function useClientCrmConfig(brandId: string) {
   return useQuery({
-    queryKey: easyfitQueryKeys.config(brandId),
-    queryFn: ({ signal }) => getEasyfitConfig(brandId, signal),
+    queryKey: clientCrmQueryKeys.config(brandId),
+    queryFn: ({ signal }) => getClientCrmConfig(brandId, signal),
     staleTime: FIFTEEN_MINUTES,
   });
 }
 
-export function useSaveEasyfitConfig(brandId: string) {
+export function useSaveClientCrmConfig(brandId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (config: EasyfitPilotConfig) => putEasyfitConfig(brandId, config),
+    mutationFn: (config: ClientCrmPilotConfig) => putClientCrmConfig(brandId, config),
     onSuccess: (saved) => {
-      queryClient.setQueryData(easyfitQueryKeys.config(brandId), saved);
+      queryClient.setQueryData(clientCrmQueryKeys.config(brandId), saved);
     },
   });
 }
@@ -64,8 +68,8 @@ function useIsContinuumStaff(): boolean {
 }
 
 /** Continuum staff and the brand's owners/admins may edit the pilot config. Presentation only:
- *  PUT /easyfit/config refuses anyone else with a 403, which the panel reports. */
-export function useCanEditEasyfitConfig(brandId: string): boolean {
+ *  PUT <module prefix>/config refuses anyone else with a 403, which the panel reports. */
+export function useCanEditClientCrmConfig(brandId: string): boolean {
   const role = useBrandRole(brandId);
   const isStaff = useIsContinuumStaff();
   return isStaff || role === 'owner' || role === 'admin';

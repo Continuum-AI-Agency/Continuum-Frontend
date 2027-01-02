@@ -1,5 +1,5 @@
 // Escenarios 41–44 (wave 9): delivery and policy, from the platform read to the card. The
-// REAL Easy Fit 2026 and Vivo 47 recordings and the DOC_SHAPED TikTok reads go through the
+// REAL Marca Uno 2026 and Vivo 47 recordings and the DOC_SHAPED TikTok reads go through the
 // google_signals / tiktok_signals scopes' own pure mappers (deliverySignals, buildTikTokSignals)
 // and then evaluatePlatformSignals — the same chain the Optimizer runs, minus the network.
 // Where a recording sits on one side of a rule, the other side is the same read with ONE named
@@ -47,7 +47,7 @@ function windowOf(query: string | undefined): { since: string; until: string } {
 
 /** One Google account's recorded delivery reads → PlatformSignals, through the scope's mapper.
  *  Also says whether the recorder ran the scope's exact statements. */
-function googleDelivery(key: 'easyfit2026' | 'vivo47', accountId: string) {
+function googleDelivery(key: 'marcauno2026' | 'vivo47', accountId: string) {
   const campaigns = recorded(`google-${key}-deliveryCampaigns.json`);
   const daily = recorded(`google-${key}-deliveryDaily30d.json`);
   const policy = recorded(`google-${key}-adPolicy.json`);
@@ -114,9 +114,9 @@ export function runDeliveryScenarios(rec: Recorder): void {
   const delivery = (r: PlatformSignalsEvaluation, rule: 'G12' | 'T11') =>
     r.recommendations.filter((x) => x.rule === rule);
 
-  // 41 — Easy Fit 2026: the whole account dark, one card
+  // 41 — Marca Uno 2026: the whole account dark, one card
   {
-    const ef = googleDelivery('easyfit2026', '5251780631');
+    const ef = googleDelivery('marcauno2026', '5251780631');
     const rows = ef.signals.google!.delivery!;
     rec.check(
       'e41: the recorder ran the google_signals scope’s own three delivery statements (no drift)',

@@ -3,35 +3,39 @@
 // The Marca Uno "Dashboard" tab of Performance+: the pilot's sign-ups against floor and goal,
 // then the cuts by campaign, offer, audience and branch (module package, docs/05). Pilot goals
 // sit on top, detail below; nine sections behind a hash-backed sub-tab bar. The payload is
-// read whole from GET /easyfit/dashboard; the pilot config (offers, plan) from
-// GET /easyfit/config, which also feeds the edit panel for the roles that may write it.
+// read whole from GET <module prefix>/dashboard; the pilot config (offers, plan) from
+// GET <module prefix>/config, which also feeds the edit panel for the roles that may write it.
 
-import type { EasyfitDashboardPayload, EasyfitPilotConfig } from '@continuum/contracts';
 import { type ReactNode, useState } from 'react';
 import { Pencil } from '@/components/icons';
+import { useOptionalActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { EmptyState } from '@/components/shared/state/EmptyState';
 import { ErrorRetryState } from '@/components/shared/state/ErrorRetryState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type {
+  ClientCrmDashboardPayload,
+  ClientCrmPilotConfig,
+} from '@/lib/api/clientCrm.contracts';
 import { cn } from '@/lib/utils';
 import { ConfigPanel } from './ConfigPanel';
+import { CLIENT_CRM_TIME_ZONE } from './crmBrand';
 import { DashboardHeader } from './DashboardHeader';
 import { chipThresholds, zonedDate } from './dashboardModel';
-import { EASYFIT_TIME_ZONE } from './easyfitBrand';
 import { useDashboardCopy } from './i18n/useDashboardLocale';
 import { PALETTE_ROOT_CLASS } from './parts/palette';
+import {
+  useCanEditClientCrmConfig,
+  useClientCrmConfig,
+  useClientCrmDashboard,
+} from './useClientCrmDashboardData';
 import {
   DASHBOARD_SECTIONS,
   type DashboardSection,
   parseDashboardSection,
   useDashboardSection,
 } from './useDashboardSection';
-import {
-  useCanEditEasyfitConfig,
-  useEasyfitConfig,
-  useEasyfitDashboard,
-} from './useEasyfitDashboardData';
 import { AltasMetaView } from './views/AltasMetaView';
 import { AudienciasView } from './views/AudienciasView';
 import { CampanasView } from './views/CampanasView';
@@ -65,9 +69,9 @@ function SectionBody({
   config,
 }: {
   section: DashboardSection;
-  payload: EasyfitDashboardPayload;
+  payload: ClientCrmDashboardPayload;
   asOfDate: string;
-  config: EasyfitPilotConfig | null;
+  config: ClientCrmPilotConfig | null;
 }) {
   const thresholds = chipThresholds(config);
   switch (section) {
@@ -94,16 +98,19 @@ function SectionBody({
   }
 }
 
-export function EasyfitDashboard({ brandId }: { brandId: string }) {
+export function ClientCrmDashboard({ brandId }: { brandId: string }) {
   const { t } = useDashboardCopy();
-  const dashboard = useEasyfitDashboard(brandId);
-  const configQuery = useEasyfitConfig(brandId);
-  const canEdit = useCanEditEasyfitConfig(brandId);
+  const dashboard = useClientCrmDashboard(brandId);
+  const configQuery = useClientCrmConfig(brandId);
+  const canEdit = useCanEditClientCrmConfig(brandId);
+  const brandName =
+    useOptionalActiveBrandContext()?.brandSummaries.find((brand) => brand.id === brandId)?.name ??
+    null;
   const [section, setSection] = useDashboardSection();
   const [editing, setEditing] = useState(false);
 
   const shell = (children: ReactNode) => (
-    <div className={cn('space-y-4 pb-6', PALETTE_ROOT_CLASS)} data-testid="easyfit-dashboard">
+    <div className={cn('space-y-4 pb-6', PALETTE_ROOT_CLASS)} data-testid="client-crm-dashboard">
       {children}
     </div>
   );
@@ -139,7 +146,7 @@ export function EasyfitDashboard({ brandId }: { brandId: string }) {
 
   return shell(
     <>
-      <DashboardHeader action={editAction} meta={meta} />
+      <DashboardHeader action={editAction} brandName={brandName} meta={meta} />
       {editing && config ? (
         <ConfigPanel brandId={brandId} config={config} onClose={() => setEditing(false)} />
       ) : null}
@@ -169,7 +176,7 @@ export function EasyfitDashboard({ brandId }: { brandId: string }) {
             </div>
           </Tabs>
           <SectionBody
-            asOfDate={zonedDate(payload.meta.actualizado, EASYFIT_TIME_ZONE)}
+            asOfDate={zonedDate(payload.meta.actualizado, CLIENT_CRM_TIME_ZONE)}
             config={config}
             payload={payload}
             section={section}

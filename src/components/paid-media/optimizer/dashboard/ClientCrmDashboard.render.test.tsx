@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import type { EasyfitDashboardResponse, EasyfitPilotConfig } from '@continuum/contracts';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
+import type {
+  ClientCrmDashboardResponse,
+  ClientCrmPilotConfig,
+} from '@/lib/api/clientCrm.contracts';
 import { ApiError } from '@/lib/api/errors';
-import { configFixture, responseFixture } from './__fixtures__/easyfitPayload';
+import { configFixture, responseFixture } from './__fixtures__/clientCrmPayload';
 
 // The shell's states come from its data hooks, so those are the seam: each test sets what the
 // reads answered and asserts what the person sees. `mock.module` replaces the module for this
@@ -18,21 +21,26 @@ type ReadState<T> = {
 
 const refetch = mock(async () => undefined);
 const mutate = mock(
-  (_config: EasyfitPilotConfig, _options?: { onSuccess?: () => void }) => undefined,
+  (_config: ClientCrmPilotConfig, _options?: { onSuccess?: () => void }) => undefined,
 );
-let dashboard: ReadState<EasyfitDashboardResponse>;
-let config: ReadState<EasyfitPilotConfig>;
+let dashboard: ReadState<ClientCrmDashboardResponse>;
+let config: ReadState<ClientCrmPilotConfig>;
 let canEdit = false;
 let save: { mutate: typeof mutate; isPending: boolean; isError: boolean; error: unknown };
+let brandSummaries: { id: string; name: string }[] = [];
 
-mock.module('./useEasyfitDashboardData', () => ({
-  useEasyfitDashboard: () => dashboard,
-  useEasyfitConfig: () => config,
-  useCanEditEasyfitConfig: () => canEdit,
-  useSaveEasyfitConfig: () => save,
+mock.module('./useClientCrmDashboardData', () => ({
+  useClientCrmDashboard: () => dashboard,
+  useClientCrmConfig: () => config,
+  useCanEditClientCrmConfig: () => canEdit,
+  useSaveClientCrmConfig: () => save,
 }));
 
-const { EasyfitDashboard } = await import('./EasyfitDashboard');
+mock.module('@/components/providers/ActiveBrandProvider', () => ({
+  useOptionalActiveBrandContext: () => ({ brandSummaries }),
+}));
+
+const { ClientCrmDashboard } = await import('./ClientCrmDashboard');
 
 const ready = <T,>(data: T): ReadState<T> => ({
   isLoading: false,
@@ -46,6 +54,7 @@ beforeEach(() => {
   dashboard = ready(responseFixture);
   config = ready(configFixture);
   canEdit = false;
+  brandSummaries = [];
   save = { mutate, isPending: false, isError: false, error: null };
   mutate.mockClear();
   refetch.mockClear();
@@ -53,10 +62,10 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-const renderDashboard = () =>
-  render(<EasyfitDashboard brandId="00000000-0000-4000-8000-0000000c1e01" />);
+const BRAND_ID = '00000000-0000-4000-8000-0000000c1e01';
+const renderDashboard = () => render(<ClientCrmDashboard brandId={BRAND_ID} />);
 
-describe('EasyfitDashboard states', () => {
+describe('ClientCrmDashboard states', () => {
   it('shows a busy skeleton while the payload has never answered', () => {
     dashboard = { ...ready(responseFixture), isLoading: true, data: undefined };
     renderDashboard();
@@ -83,15 +92,25 @@ describe('EasyfitDashboard states', () => {
   });
 });
 
-describe('EasyfitDashboard header', () => {
+describe('ClientCrmDashboard header', () => {
   it('names the module, the update time and each source’s data date', () => {
     renderDashboard();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Easy Fit · Altas' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Altas' })).toBeTruthy();
     expect(screen.getByTestId('dashboard-updated').textContent).toContain('07:40');
     expect(screen.getByText('Peaking: datos al 1 nov')).toBeTruthy();
     expect(screen.getByText('Meta: datos al 31 oct')).toBeTruthy();
     expect(screen.queryByTestId('stale-banner')).toBeNull();
+  });
+
+  it('titles the module with the name of the brand it is open in', () => {
+    brandSummaries = [
+      { id: 'another-brand', name: 'Otra marca' },
+      { id: BRAND_ID, name: 'Marca Uno' },
+    ];
+    renderDashboard();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Marca Uno · Altas' })).toBeTruthy();
   });
 
   it('raises a "datos atrasados" banner naming the source that is behind', () => {
@@ -108,7 +127,7 @@ describe('EasyfitDashboard header', () => {
   });
 });
 
-describe('EasyfitDashboard sections', () => {
+describe('ClientCrmDashboard sections', () => {
   it('opens on Piloto and moves between sections through the URL hash', () => {
     renderDashboard();
 
@@ -133,7 +152,7 @@ describe('EasyfitDashboard sections', () => {
   });
 });
 
-describe('EasyfitDashboard config editing', () => {
+describe('ClientCrmDashboard config editing', () => {
   it('shows no edit control to a role that may not edit', () => {
     renderDashboard();
 
@@ -145,7 +164,7 @@ describe('EasyfitDashboard config editing', () => {
     renderDashboard();
 
     fireEvent.click(screen.getByRole('button', { name: 'Editar metas y plan' }));
-    const panel = screen.getByTestId('easyfit-config-panel');
+    const panel = screen.getByTestId('client-crm-config-panel');
     const goals = within(panel).getAllByLabelText('Objetivo de altas');
     fireEvent.change(goals[0] as HTMLElement, { target: { value: '750' } });
     fireEvent.submit(panel.querySelector('form') as HTMLFormElement);

@@ -8,20 +8,21 @@
  *
  * Writes nothing but a per-session brand pin; the session is the caller's own (BENCH_EMAIL).
  * Env: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
- *      BENCH_EMAIL, optional EASYFIT_BENCH_HOST (default app.beta.trycontinuum.ai),
- *      optional EASYFIT_BENCH_BRANDS (default: the module's brand ids from the contracts),
+ *      BENCH_EMAIL, optional CLIENT_CRM_BENCH_HOST (default app.beta.trycontinuum.ai),
+ *      optional CLIENT_CRM_BENCH_BRANDS (default: the module's brand ids from the contracts),
  *      optional PLAYWRIGHT_EXECUTABLE.
  */
-import { EASYFIT_BRAND_IDS } from '@continuum/contracts';
+
 import { chromium } from 'playwright';
+import { CLIENT_CRM_API_PREFIX, CLIENT_CRM_BRAND_IDS } from '@/lib/api/clientCrm.contracts';
 import { mintSessionBundleForEmail, pinSessionBrand } from './support/auth';
 import { createBenchRecorder } from './support/benchRecorder';
 
-const HOST = process.env.EASYFIT_BENCH_HOST ?? 'app.beta.trycontinuum.ai';
-const BRANDS = (process.env.EASYFIT_BENCH_BRANDS ?? EASYFIT_BRAND_IDS.join(',')).split(',');
+const HOST = process.env.CLIENT_CRM_BENCH_HOST ?? 'app.beta.trycontinuum.ai';
+const BRANDS = (process.env.CLIENT_CRM_BENCH_BRANDS ?? CLIENT_CRM_BRAND_IDS.join(',')).split(',');
 const SETTLE_MS = 25_000;
 
-const recorder = createBenchRecorder('easyfit-dashboard-render', [`host: ${HOST}`]);
+const recorder = createBenchRecorder('client-crm-dashboard-render', [`host: ${HOST}`]);
 const check = (step: string, passed: boolean, detail?: string): void =>
   recorder.record(step, passed ? 'PASS' : 'FAIL', detail);
 const email = process.env.BENCH_EMAIL;
@@ -51,7 +52,7 @@ for (const brand of BRANDS) {
   const statuses: number[] = [];
   let altas: number | null = null;
   page.on('response', async (response) => {
-    if (!response.url().includes('/easyfit/dashboard')) return;
+    if (!response.url().includes(`${CLIENT_CRM_API_PREFIX}/dashboard`)) return;
     statuses.push(response.status());
     if (response.ok()) {
       const body = (await response.json()) as { payload?: { mes_en_curso?: { altas?: number } } };
@@ -73,7 +74,7 @@ for (const brand of BRANDS) {
     altas !== null && text.includes(String(altas)),
     `altas ${altas}`,
   );
-  await page.screenshot({ path: `/tmp/easyfit-dashboard-${label}.png` });
+  await page.screenshot({ path: `/tmp/client-crm-dashboard-${label}.png` });
   await context.close();
 }
 await browser.close();

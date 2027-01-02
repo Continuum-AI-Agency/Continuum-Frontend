@@ -21,22 +21,22 @@ import {
 import * as engine from '../../src';
 import type { PlatformSignalsContext, PlatformSignalsEvaluation } from '../../src';
 import { loadFixture } from './fixtures';
-import { g7EasyFitCampaigns, tangassiSnapshots, vivo47Snapshots } from './signalFixtures';
+import { g7MarcaUnoCampaigns, tangassiSnapshots, vivo47Snapshots } from './signalFixtures';
 import { wellFormed } from './signalScenarios';
 
 type Recorded = { _source: { query?: string }; data: GoogleSignalRow[] };
-type Prefix = 'vivo47' | 'easyfit2026' | 'tangassi';
+type Prefix = 'vivo47' | 'marcauno2026' | 'tangassi';
 type Google = NonNullable<PlatformSignals['google']>;
 
 const ACCOUNT: Record<Prefix, string> = {
   vivo47: '3710693645',
-  easyfit2026: '5251780631',
+  marcauno2026: '5251780631',
   tangassi: '9343596627',
 };
 /** What the google_signals scope reads for G7 on each recorded account. */
 const READS: Record<Prefix, readonly ('ads' | 'assets' | 'audience')[]> = {
   vivo47: ['ads', 'audience'],
-  easyfit2026: ['ads', 'assets', 'audience'],
+  marcauno2026: ['ads', 'assets', 'audience'],
   tangassi: ['assets'],
 };
 const EKATAR = '20775796216';
@@ -122,14 +122,14 @@ export function runG7Scenarios(rec: Recorder): void {
     r.recommendations.filter((x) => x.rule === rule);
 
   const vivo = g7Signals('vivo47');
-  const easyFit = g7Signals('easyfit2026');
+  const marcaUno = g7Signals('marcauno2026');
   const tangassi = g7Signals('tangassi');
   const vivoSnaps = vivo47Snapshots();
-  const easyFitToday = g7EasyFitCampaigns('2026-10-20');
-  const easyFitSnaps = easyFitToday.map((c) => c.snapshot);
+  const marcaUnoToday = g7MarcaUnoCampaigns('2026-10-20');
+  const marcaUnoSnaps = marcaUnoToday.map((c) => c.snapshot);
   rec.check(
     'e45–e47: the recorder ran the google_signals scope’s own G7 statements (ads, assets, frequency) on all three accounts',
-    vivo.sameStatements && easyFit.sameStatements && tangassi.sameStatements,
+    vivo.sameStatements && marcaUno.sameStatements && tangassi.sameStatements,
     `window ${vivo.signals.window.since}…${vivo.signals.window.until}`,
   );
 
@@ -141,18 +141,18 @@ export function runG7Scenarios(rec: Recorder): void {
     const enabled = ads.filter((a) => a.status === 'ENABLED');
     const groups = new Set(ads.map((a) => a.ad_group_id));
     const realVivo = evaluate(vivo.signals, ctx(vivoSnaps, 900));
-    const realEasyFit = evaluate(easyFit.signals, ctx(easyFitSnaps, 99));
+    const realMarcaUno = evaluate(marcaUno.signals, ctx(marcaUnoSnaps, 99));
     const creative = (r: PlatformSignalsEvaluation) =>
       [...ofRule(r, 'G09'), ...ofRule(r, 'G10')].length;
     rec.check(
-      'e45: REAL reads → Vivo 47: 4 ads in 4 ad groups, 2 ENABLED, one per group; Easy Fit 2026: 1 ad → no G09, no G10 (nothing to compare)',
+      'e45: REAL reads → Vivo 47: 4 ads in 4 ad groups, 2 ENABLED, one per group; Marca Uno 2026: 1 ad → no G09, no G10 (nothing to compare)',
       ads.length === 4 &&
         groups.size === 4 &&
         enabled.length === 2 &&
         new Set(enabled.map((a) => a.ad_group_id)).size === 2 &&
-        (easyFit.google.ads ?? []).length === 1 &&
+        (marcaUno.google.ads ?? []).length === 1 &&
         creative(realVivo) === 0 &&
-        creative(realEasyFit) === 0,
+        creative(realMarcaUno) === 0,
       enabled.map((a) => `"${a.label}" ${a.totals.spend.toFixed(2)}/${a.totals.conversions.toFixed(1)}`).join(', '),
     );
 
@@ -224,15 +224,15 @@ export function runG7Scenarios(rec: Recorder): void {
   }
 
   // -------------------------------------------------------------------------
-  // 46 — G18_pmax_assets on Easy Fit's PMax at b9cebbcf's target, and on Tangassi
+  // 46 — G18_pmax_assets on Marca Uno's PMax at b9cebbcf's target, and on Tangassi
   // -------------------------------------------------------------------------
   {
-    const r = evaluate(easyFit.signals, ctx(easyFitSnaps, 99));
+    const r = evaluate(marcaUno.signals, ctx(marcaUnoSnaps, 99));
     const g18 = ofRule(r, 'G18_pmax_assets');
     const card = g18[0]?.platform_card;
     const first = card?.variant === 'google_pmax_assets' ? card.assets[0] : undefined;
     rec.check(
-      'e46: REAL read at b9cebbcf’s 99 MXN target → one G18_pmax_assets card on "PMax | Octubre | Easy Fit | Leads": 5 assets (the cap), the description "Promociones mensuales…" first at 894.24 MXN per conversion against 47.97; no action',
+      'e46: REAL read at b9cebbcf’s 99 MXN target → one G18_pmax_assets card on "PMax | Octubre | Marca Uno | Leads": 5 assets (the cap), the description "Promociones mensuales…" first at 894.24 MXN per conversion against 47.97; no action',
       g18.length === 1 &&
         g18[0]!.entity.nativeLevel === 'asset_group' &&
         card?.variant === 'google_pmax_assets' &&
@@ -242,16 +242,16 @@ export function runG7Scenarios(rec: Recorder): void {
         near(first.cost_per_result ?? 0, 894.24) &&
         near(first.best_of_kind.cost_per_result, 47.97) &&
         g18[0]!.action === null,
-      `${(easyFit.google.pmax_assets ?? []).length} assets that spent or converted; ${g18[0]?.reason}`,
+      `${(marcaUno.google.pmax_assets ?? []).length} assets that spent or converted; ${g18[0]?.reason}`,
     );
     rec.check(
       'e46: the asset group carries its campaign’s name → the reason names it once',
-      g18[0]?.reason.startsWith('In PMax | Octubre | Easy Fit | Leads, over the last 30 days') ===
+      g18[0]?.reason.startsWith('In PMax | Octubre | Marca Uno | Leads, over the last 30 days') ===
         true,
     );
-    const most = Math.max(...(easyFit.google.pmax_assets ?? []).map((a) => a.totals.spend));
-    const high = evaluate(easyFit.signals, ctx(easyFitSnaps, 900));
-    const none = evaluate(easyFit.signals, ctx(easyFitSnaps, null));
+    const most = Math.max(...(marcaUno.google.pmax_assets ?? []).map((a) => a.totals.spend));
+    const high = evaluate(marcaUno.signals, ctx(marcaUnoSnaps, 900));
+    const none = evaluate(marcaUno.signals, ctx(marcaUnoSnaps, null));
     rec.check(
       `e46: the other side — a 900 MXN target, above what any asset spent (${most.toFixed(2)}) → no card; no target in MXN → G18 abstains by name`,
       most < 900 &&
@@ -272,17 +272,17 @@ export function runG7Scenarios(rec: Recorder): void {
   // 47 — G23: no Display, Video or Demand Gen serves; the other side invents one
   // -------------------------------------------------------------------------
   {
-    const audience = [...(vivo.google.audience ?? []), ...(easyFit.google.audience ?? [])];
+    const audience = [...(vivo.google.audience ?? []), ...(marcaUno.google.audience ?? [])];
     const channels = [...new Set(audience.map((a) => a.channel_type))].sort().join(', ');
     const realVivo = evaluate(vivo.signals, ctx(vivoSnaps, 900));
-    const realEasyFit = evaluate(easyFit.signals, ctx(easyFitSnaps, 99));
+    const realMarcaUno = evaluate(marcaUno.signals, ctx(marcaUnoSnaps, 99));
     const ekatarRow = audience.find((a) => a.campaign_id === EKATAR)!;
     rec.check(
       `e47: REAL reads → ${audience.length} serving campaigns, all ${channels} (EKATAR ${ekatarRow.frequency_7d?.toFixed(2)} per user in 7 days) → no G23 card`,
       audience.length === 4 &&
         channels === 'PERFORMANCE_MAX, SEARCH' &&
         ofRule(realVivo, 'G23').length === 0 &&
-        ofRule(realEasyFit, 'G23').length === 0,
+        ofRule(realMarcaUno, 'G23').length === 0,
     );
     const display = withGoogle(vivo.signals, {
       audience: (vivo.google.audience ?? []).map((a) =>
@@ -321,7 +321,7 @@ export function runG7Scenarios(rec: Recorder): void {
   {
     const lead = engine.getObjectiveProfile('lead');
     const cfg = { kpiField: lead.kpiField, upperFunnelField: lead.upperFunnelField };
-    const cycle = g7EasyFitCampaigns('2026-10-16');
+    const cycle = g7MarcaUnoCampaigns('2026-10-16');
     const classified = (searchBidStatus?: string) =>
       engine.classifyPortfolio(
         cycle.map((c) =>
@@ -368,7 +368,7 @@ export function runG7Scenarios(rec: Recorder): void {
         near(b[B9_PMAX]!, 320) &&
         near(b[B9_SEARCH]!, 470) &&
         noPeer.conserved &&
-        noPeer.notes.some((n) => n.startsWith('held: PMax | Octubre | Easy Fit | Leads is in grace')),
+        noPeer.notes.some((n) => n.startsWith('held: PMax | Octubre | Marca Uno | Leads is in grace')),
       noPeer.notes.find((n) => n.startsWith('held:')),
     );
 

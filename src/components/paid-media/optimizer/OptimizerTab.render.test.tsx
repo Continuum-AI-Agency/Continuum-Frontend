@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { EASYFIT_BRAND_IDS, EASYFIT_DATASET_BRAND_ID, type PortfolioListItem } from '@continuum/contracts';
+import type { PortfolioListItem } from '@continuum/contracts';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
+import { CLIENT_CRM_BRAND_IDS, CLIENT_CRM_DATASET_BRAND_ID } from '@/lib/api/clientCrm.contracts';
 
 // What gates the surface: the portfolio read, and nothing else. Every section is a stub so
 // this file is about the shell's loading behaviour, not the sections' own reads.
@@ -121,8 +122,8 @@ mock.module('./sections/PortfolioDetailWorkspace', () => ({
 mock.module('./sections/OptimizerPortfolioBrowser', () => ({
   OptimizerPortfolioBrowser: stub('browser-section'),
 }));
-mock.module('./dashboard/EasyfitDashboard', () => ({
-  EasyfitDashboard: stub('easyfit-dashboard-section'),
+mock.module('./dashboard/ClientCrmDashboard', () => ({
+  ClientCrmDashboard: stub('client-crm-dashboard-section'),
 }));
 mock.module('@/components/settings/account/OptimizerNotificationsSection', () => ({
   OptimizerNotificationsSection: stub('notifications-section'),
@@ -487,9 +488,7 @@ describe('OptimizerTab — a brand whose portfolios are on another platform', ()
 // as connected — the selected account was taken for a Meta one — while TikTok said Connect.
 describe('OptimizerTab on a brand whose selected account is a Google one', () => {
   it('reads Meta as not connected, Google as connected', () => {
-    assignedAccounts = [
-      { platform: 'google_ads', account_id: '7000001005', name: 'Marca Rosa' },
-    ];
+    assignedAccounts = [{ platform: 'google_ads', account_id: '7000001005', name: 'Marca Rosa' }];
     render(<OptimizerTab adAccountId="7000001005" brandId="brand-1" platform="google-ads" />);
     const meta = screen.getByTestId('platform-tab-meta');
     expect(meta.getAttribute('data-connected')).toBe('false');
@@ -510,9 +509,7 @@ describe('OptimizerTab on a brand whose selected account is a Google one', () =>
 // over an empty page until the person found the Google tab.
 describe('OptimizerTab opened on a Google account', () => {
   it('lands on the Google tab instead of an empty All', () => {
-    assignedAccounts = [
-      { platform: 'google_ads', account_id: '7000001005', name: 'Marca Rosa' },
-    ];
+    assignedAccounts = [{ platform: 'google_ads', account_id: '7000001005', name: 'Marca Rosa' }];
     render(<OptimizerTab adAccountId="7000001005" brandId="brand-1" platform="google-ads" />);
     expect(setPlatform).toHaveBeenCalledWith('google_ads');
   });
@@ -529,9 +526,9 @@ describe('OptimizerTab opened on a Google account', () => {
 describe('OptimizerTab Dashboard tab gating', () => {
   // The gate still reads the two ids from the contract (see brands.ts); the test takes them from
   // there so this public file never repeats them.
-  const MARCAUNO_2026 = EASYFIT_DATASET_BRAND_ID;
+  const MARCAUNO_2026 = CLIENT_CRM_DATASET_BRAND_ID;
   const MARCAUNO_AGENCIADEMO_AGENCY =
-    EASYFIT_BRAND_IDS.find((id) => id !== EASYFIT_DATASET_BRAND_ID) ?? '';
+    CLIENT_CRM_BRAND_IDS.find((id) => id !== CLIENT_CRM_DATASET_BRAND_ID) ?? '';
   const renderFor = (brandId: string) =>
     render(<OptimizerTab adAccountId="act_1" brandId={brandId} platform="meta" />);
 
@@ -543,7 +540,7 @@ describe('OptimizerTab Dashboard tab gating', () => {
     renderFor(brandId);
 
     expect(screen.getByRole('tab', { name: 'Dashboard' })).toBeTruthy();
-    expect(screen.getByTestId('easyfit-dashboard-section')).toBeTruthy();
+    expect(screen.getByTestId('client-crm-dashboard-section')).toBeTruthy();
   });
 
   it('has no Dashboard tab on any other brand, and a dashboard link falls back to the Overview', () => {
@@ -551,7 +548,7 @@ describe('OptimizerTab Dashboard tab gating', () => {
     renderFor('brand-1');
 
     expect(screen.queryByRole('tab', { name: 'Dashboard' })).toBeNull();
-    expect(screen.queryByTestId('easyfit-dashboard-section')).toBeNull();
+    expect(screen.queryByTestId('client-crm-dashboard-section')).toBeNull();
     expect(screen.getByTestId('overview-section')).toBeTruthy();
   });
 });

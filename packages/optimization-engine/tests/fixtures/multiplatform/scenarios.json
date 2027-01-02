@@ -14,7 +14,7 @@
       ],
       "fixtures": [
         {
-          "file": "meta-easyfit-portfolio-formularios-todos.json",
+          "file": "meta-marcauno-portfolio-formularios-todos.json",
           "kind": "REAL"
         },
         {
@@ -22,7 +22,7 @@
           "kind": "DOC_SHAPED"
         },
         {
-          "file": "google-easyfit2026-campaigns30d.json",
+          "file": "google-marcauno2026-campaigns30d.json",
           "kind": "REAL"
         },
         {
@@ -46,11 +46,11 @@
       ],
       "fixtures": [
         {
-          "file": "meta-easyfit-portfolio-mensajes-todos.json",
+          "file": "meta-marcauno-portfolio-mensajes-todos.json",
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-conversionActions.json",
+          "file": "google-marcauno2026-conversionActions.json",
           "kind": "REAL"
         },
         {
@@ -128,7 +128,7 @@
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-campaignsAll.json",
+          "file": "google-marcauno2026-campaignsAll.json",
           "kind": "REAL"
         }
       ],
@@ -205,11 +205,11 @@
           "kind": "DOC_SHAPED"
         },
         {
-          "file": "synthetic-google-easyfit-search-leads-7d.json",
+          "file": "synthetic-google-marcauno-search-leads-7d.json",
           "kind": "SYNTHETIC"
         },
         {
-          "file": "google-easyfit2026-budgets.json",
+          "file": "google-marcauno2026-budgets.json",
           "kind": "REAL"
         }
       ],
@@ -245,7 +245,7 @@
       ],
       "fixtures": [
         {
-          "file": "meta-easyfit-portfolio-formularios-todos.json",
+          "file": "meta-marcauno-portfolio-formularios-todos.json",
           "kind": "REAL"
         }
       ],
@@ -259,7 +259,7 @@
       ],
       "fixtures": [
         {
-          "file": "google-easyfit2026-campaigns30d.json",
+          "file": "google-marcauno2026-campaigns30d.json",
           "kind": "REAL"
         }
       ],
@@ -296,7 +296,7 @@
           "kind": "SYNTHETIC"
         },
         {
-          "file": "meta-easyfit-portfolios.json",
+          "file": "meta-marcauno-portfolios.json",
           "kind": "REAL"
         }
       ],
@@ -330,7 +330,7 @@
           "kind": "SYNTHETIC"
         },
         {
-          "file": "meta-easyfit-portfolio-formularios-todos.json",
+          "file": "meta-marcauno-portfolio-formularios-todos.json",
           "kind": "REAL"
         },
         {
@@ -368,7 +368,7 @@
           "kind": "SYNTHETIC"
         },
         {
-          "file": "google-easyfit2026-budgets.json",
+          "file": "google-marcauno2026-budgets.json",
           "kind": "REAL"
         },
         {
@@ -391,7 +391,7 @@
           "kind": "SYNTHETIC"
         },
         {
-          "file": "meta-easyfit-portfolio-formularios-todos.json",
+          "file": "meta-marcauno-portfolio-formularios-todos.json",
           "kind": "REAL"
         }
       ],
@@ -399,21 +399,21 @@
     },
     {
       "id": 20,
-      "title": "Cuenta Google sin gasto: Easy Fit 2026, siete campañas activas y cero impresiones",
+      "title": "Cuenta Google sin gasto: Marca Uno 2026, siete campañas activas y cero impresiones",
       "platforms": [
         "google"
       ],
       "fixtures": [
         {
-          "file": "google-easyfit2026-campaigns30d.json",
+          "file": "google-marcauno2026-campaigns30d.json",
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-budgets.json",
+          "file": "google-marcauno2026-budgets.json",
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-customer.json",
+          "file": "google-marcauno2026-customer.json",
           "kind": "REAL"
         }
       ],
@@ -427,11 +427,11 @@
       ],
       "fixtures": [
         {
-          "file": "meta-easyfit-portfolio-septiembre-tours-programados.json",
+          "file": "meta-marcauno-portfolio-septiembre-tours-programados.json",
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-conversionActions.json",
+          "file": "google-marcauno2026-conversionActions.json",
           "kind": "REAL"
         }
       ],
@@ -485,15 +485,15 @@
       ],
       "fixtures": [
         {
-          "file": "meta-easyfit-portfolio-mensajes-todos.json",
+          "file": "meta-marcauno-portfolio-mensajes-todos.json",
           "kind": "REAL"
         },
         {
-          "file": "meta-easyfit-portfolios.json",
+          "file": "meta-marcauno-portfolios.json",
           "kind": "REAL"
         },
         {
-          "file": "meta-easyfit-portfolio-prueba.json",
+          "file": "meta-marcauno-portfolio-prueba.json",
           "kind": "REAL"
         }
       ],
@@ -508,7 +508,7 @@
       ],
       "fixtures": [
         {
-          "file": "meta-easyfit-portfolio-formularios-todos.json",
+          "file": "meta-marcauno-portfolio-formularios-todos.json",
           "kind": "REAL"
         }
       ],
@@ -545,7 +545,7 @@
           "kind": "DOC_SHAPED"
         },
         {
-          "file": "meta-easyfit-portfolio-mensajes-todos.json",
+          "file": "meta-marcauno-portfolio-mensajes-todos.json",
           "kind": "REAL"
         }
       ],
@@ -559,11 +559,11 @@
       ],
       "fixtures": [
         {
-          "file": "meta-easyfit-portfolio-citas-agosto-check-leads.json",
+          "file": "meta-marcauno-portfolio-citas-agosto-check-leads.json",
           "kind": "REAL"
         },
         {
-          "file": "meta-easyfit-portfolio-reporte-agosto-citas-y-mensajes.json",
+          "file": "meta-marcauno-portfolio-reporte-agosto-citas-y-mensajes.json",
           "kind": "REAL"
         }
       ],
@@ -579,7 +579,7 @@
       ],
       "fixtures": [
         {
-          "file": "meta-easyfit-portfolio-formularios-todos.json",
+          "file": "meta-marcauno-portfolio-formularios-todos.json",
           "kind": "REAL"
         },
         {
@@ -587,11 +587,11 @@
           "kind": "DOC_SHAPED"
         },
         {
-          "file": "google-easyfit2026-budgets.json",
+          "file": "google-marcauno2026-budgets.json",
           "kind": "REAL"
         },
         {
-          "file": "synthetic-google-easyfit-search-leads-7d.json",
+          "file": "synthetic-google-marcauno-search-leads-7d.json",
           "kind": "SYNTHETIC"
         }
       ],
@@ -606,11 +606,11 @@
       ],
       "fixtures": [
         {
-          "file": "meta-easyfit-portfolios.json",
+          "file": "meta-marcauno-portfolios.json",
           "kind": "REAL"
         },
         {
-          "file": "synthetic-google-easyfit-search-leads-7d.json",
+          "file": "synthetic-google-marcauno-search-leads-7d.json",
           "kind": "SYNTHETIC"
         }
       ],
@@ -734,7 +734,7 @@
       ],
       "fixtures": [
         {
-          "file": "tiktok-easyfit-organic-posts.json",
+          "file": "tiktok-marcauno-organic-posts.json",
           "kind": "REAL"
         }
       ],
@@ -775,29 +775,29 @@
     },
     {
       "id": 41,
-      "title": "Cuenta Google oscura: Easy Fit 2026, seis campañas con presupuesto y una sola tarjeta",
+      "title": "Cuenta Google oscura: Marca Uno 2026, seis campañas con presupuesto y una sola tarjeta",
       "platforms": [
         "google"
       ],
       "fixtures": [
         {
-          "file": "google-easyfit2026-deliveryCampaigns.json",
+          "file": "google-marcauno2026-deliveryCampaigns.json",
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-deliveryDaily30d.json",
+          "file": "google-marcauno2026-deliveryDaily30d.json",
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-adPolicy.json",
+          "file": "google-marcauno2026-adPolicy.json",
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-adApprovals.json",
+          "file": "google-marcauno2026-adApprovals.json",
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-signals-dark.json",
+          "file": "google-marcauno2026-signals-dark.json",
           "kind": "REAL"
         }
       ],
@@ -881,11 +881,11 @@
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-adCatalog.json",
+          "file": "google-marcauno2026-adCatalog.json",
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-adMetrics30d.json",
+          "file": "google-marcauno2026-adMetrics30d.json",
           "kind": "REAL"
         }
       ],
@@ -893,17 +893,17 @@
     },
     {
       "id": 46,
-      "title": "PMax: recursos que cuestan de más dentro del grupo de recursos de Easy Fit",
+      "title": "PMax: recursos que cuestan de más dentro del grupo de recursos de Marca Uno",
       "platforms": [
         "google"
       ],
       "fixtures": [
         {
-          "file": "google-easyfit2026-pmaxAssets30d.json",
+          "file": "google-marcauno2026-pmaxAssets30d.json",
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-g7Campaigns.json",
+          "file": "google-marcauno2026-g7Campaigns.json",
           "kind": "REAL"
         },
         {
@@ -925,7 +925,7 @@
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-audience7d.json",
+          "file": "google-marcauno2026-audience7d.json",
           "kind": "REAL"
         }
       ],
@@ -939,11 +939,11 @@
       ],
       "fixtures": [
         {
-          "file": "google-easyfit2026-g7Campaigns.json",
+          "file": "google-marcauno2026-g7Campaigns.json",
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-g7CampaignDaily14d.json",
+          "file": "google-marcauno2026-g7CampaignDaily14d.json",
           "kind": "REAL"
         }
       ],
@@ -957,11 +957,11 @@
       ],
       "fixtures": [
         {
-          "file": "google-easyfit2026-g7Campaigns.json",
+          "file": "google-marcauno2026-g7Campaigns.json",
           "kind": "REAL"
         },
         {
-          "file": "google-easyfit2026-g7CampaignDaily14d.json",
+          "file": "google-marcauno2026-g7CampaignDaily14d.json",
           "kind": "REAL"
         }
       ],
