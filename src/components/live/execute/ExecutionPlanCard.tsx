@@ -55,7 +55,7 @@ import {
   X,
 } from '@/components/icons';
 import { useLiveContext } from '../shell/LiveContext';
-import { useExecution } from './api';
+import { type ExecuteErrorCode, useExecution } from './api';
 import { cardCopyFor, cardDateOf, cardTimeOf } from './cardCopy';
 import { executeCopyFor } from './copy';
 import { openExecute } from './events';
@@ -103,6 +103,14 @@ export function adminWhyOf(execution: Execution, language: 'es' | 'en'): string[
   return [...new Set(reasons.filter(Boolean))];
 }
 
+/** The refusals that say the plan left the board since the card was drawn. */
+const LEFT_REFUSALS: readonly ExecuteErrorCode[] = [
+  'expired',
+  'replaced',
+  'no_longer_applies',
+  'discarded',
+];
+
 /** The chat's part, parsed at the boundary: a frame that does not read draws nothing. */
 export function ExecutionPlanCard({ data }: { data: unknown }) {
   const frame = liveExecutionPlanFrameSchema.safeParse(data);
@@ -119,8 +127,13 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
   const [sending, setSending] = useState(false);
   const planState = executionCardStateOf(execution);
   const state = sending && planState === 'to_approve' ? 'applying' : planState;
+  // The chat holds the plan as it was proposed. A tap the server refuses because the plan left
+  // since (it expired, a newer one replaced it, it no longer applies, someone discarded it) makes
+  // the card read it again, so it says why instead of keeping its old buttons.
+  const leftSince =
+    planState !== 'discarded' && runner.refused !== null && LEFT_REFUSALS.includes(runner.refused);
   // While it applies, the card follows the plan (the read polls while something runs).
-  const live = useExecution(brandId, planState === 'applying' ? execution.id : null);
+  const live = useExecution(brandId, planState === 'applying' || leftSince ? execution.id : null);
   useEffect(() => {
     if (live.data?.execution) setAnswer(live.data.execution);
   }, [live.data]);
@@ -146,9 +159,12 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
     frame.actions.includes('approve_and_execute') &&
     access.canApprove &&
     execution.status === 'pending_approval';
+  // A plan set aside keeps its status (discarded, expired, replaced): nothing of it is adjusted
+  // or discarded again.
   const canAdjust =
     frame.actions.includes('edit') &&
     access.canPropose &&
+    !execution.approval.discardedAt &&
     (execution.status === 'pending_approval' || execution.status === 'draft');
   // While it waits for an admin, «Descartar» withdraws it (approve-card mockup) — only when the
   // server says this reader may (approval.withdrawable: its approver or an admin, nothing run yet).

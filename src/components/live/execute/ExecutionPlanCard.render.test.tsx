@@ -25,6 +25,8 @@ const AT = '2026-12-16T15:05:00.000Z';
 type Sent = { path: string; method: string; body: unknown };
 const sent: Sent[] = [];
 let refusal: { status: number; error: string; message: string } | null = null;
+/** The refusal answers the writes only: a read still answers `reply` (the plan as it is now). */
+let refusesWritesOnly = false;
 
 const budgetStep = (init: Partial<ExecutionStep> = {}) =>
   step({
@@ -93,7 +95,7 @@ mock.module('@/lib/api/http', () => {
   }) => {
     sent.push({ path, method, body });
     if (hold) await hold;
-    if (refusal)
+    if (refusal && !(refusesWritesOnly && method === 'GET'))
       throw new ApiError(refusal.message, refusal.status, undefined, {
         error: refusal.error,
         message: refusal.message,
@@ -125,6 +127,7 @@ afterEach(() => {
   sent.length = 0;
   toasts.length = 0;
   refusal = null;
+  refusesWritesOnly = false;
   reply = applied;
   hold = null;
 });
@@ -474,7 +477,9 @@ describe('Por aprobar', () => {
     expect(screen.getByTestId('execution-plan-discarded').textContent).toBe(
       'Venció: pasaron 48 h sin que nadie lo decidiera.',
     );
-    expect(screen.queryByTestId('execution-plan-approve-run')).toBeNull();
+    // No button at all: a plan set aside keeps its status, so «Ajustar» and «Descartar» go too.
+    for (const button of ['approve-run', 'edit', 'discard'])
+      expect(screen.queryByTestId(`execution-plan-${button}`)).toBeNull();
     cleanup();
     const replaced = {
       ...plan,
@@ -491,6 +496,42 @@ describe('Por aprobar', () => {
     expect(screen.getByTestId('execution-plan-discarded').textContent).toBe(
       'Reemplazada por una más nueva: Pausar el conjunto',
     );
+  });
+
+  it('a stale card tapped after it expired or was replaced re-reads the plan: the reason, not its old buttons', async () => {
+    const cases = [
+      {
+        code: 'expired',
+        reason: { code: 'expired' as const },
+        line: 'Venció: pasaron 48 h sin que nadie lo decidiera.',
+      },
+      {
+        code: 'replaced',
+        reason: {
+          code: 'replaced' as const,
+          replacedBy: { executionId: 'x-2', title: 'Pausar el conjunto' },
+        },
+        line: 'Reemplazada por una más nueva: Pausar el conjunto',
+      },
+    ];
+    for (const { code, reason, line } of cases) {
+      // The chat holds the plan as it was proposed; the server set it aside since.
+      refusal = { status: 409, error: code, message: 'Esta propuesta ya no está vigente.' };
+      refusesWritesOnly = true;
+      reply = { ...plan, approval: { ...plan.approval, discardedAt: AT, discardReason: reason } };
+      render(<Card />);
+      expect(stateText()).toBe('Por aprobar');
+      await click('execution-plan-approve-run');
+      await waitFor(() => expect(stateText()).toBe('Descartado'));
+      expect(screen.getByTestId('execution-plan-discarded').textContent).toBe(line);
+      for (const button of ['approve-run', 'edit', 'discard'])
+        expect(screen.queryByTestId(`execution-plan-${button}`)).toBeNull();
+      expect(toasts).toHaveLength(1);
+      expect(sent.filter((s) => s.method === 'GET')).toHaveLength(1);
+      cleanup();
+      sent.length = 0;
+      toasts.length = 0;
+    }
   });
 
   it('"Ajustar" saves the title through PATCH', async () => {
