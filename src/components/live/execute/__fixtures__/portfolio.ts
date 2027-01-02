@@ -33,7 +33,17 @@ export const PORTFOLIO_PARAMS: OptimizerPortfolioParams = {
   ],
 };
 
-export const AUTOPILOT_LIMITS = { maxChangePct: 0.3, maxDailyApply: 1650 };
+/** Autopilot's limits as Jaina files them: the brand's raise limit a cycle, today's total a day. */
+export const AUTOPILOT_LIMITS = {
+  maxChangePct: 0.3,
+  maxDailyApply: 1650,
+  maxChangeSource: 'brand_raise_limit' as const,
+};
+
+/** A card to recommend as Jaina files it now: it carries the brand's limits, unarmed. */
+export const withBrandLimits = (
+  params: OptimizerPortfolioParams = PORTFOLIO_PARAMS,
+): OptimizerPortfolioParams => ({ ...params, autopilot: AUTOPILOT_LIMITS });
 
 const LABELS = {
   es: { portfolio_objective: 'Objetivo', portfolio_mode: 'Modo', portfolio_daily_total: 'Total diario', portfolio_adsets: 'Conjuntos', portfolio_max_change_pct: 'Cambio máximo por ciclo', portfolio_max_daily_apply: 'Tope diario' },
@@ -161,13 +171,17 @@ export function waitingAdmin(plan: Execution, at: string, name = 'Diego'): Execu
   };
 }
 
-/** Created and read back (or only created, `read` null). */
+/**
+ * Created and read back (or only created, `read` null). `nextCycleAt` is the Optimizer's first
+ * cycle read back with it (enrolling seeds it to now): a few seconds after `at` unless given.
+ */
 export function portfolioApplied(
   plan: Execution,
   at: string,
   read: ExecutionVerification | null,
   name = 'Ana',
   role: 'operator' | 'admin' = 'operator',
+  nextCycleAt: string | null = new Date(new Date(at).getTime() + 5_000).toISOString(),
 ): Execution {
   return {
     ...plan,
@@ -177,14 +191,22 @@ export function portfolioApplied(
       ...s,
       status: 'done',
       attempts: 1,
-      result: { summary: 'Creado.', platformRef: 'portfolio-1', at, verified: read },
+      result: { summary: 'Creado.', platformRef: 'portfolio-1', at, verified: read, nextCycleAt },
       finishedAt: at,
     })),
   };
 }
 
-/** The run failed: the step carries the Backend's reason in both languages. */
-export function portfolioFailed(plan: Execution, at: string, reason: { es: string; en: string }): Execution {
+/**
+ * The run failed: the step carries the Backend's reason in both languages and, when the re-read
+ * found fewer ad sets (`held` of them), that re-read.
+ */
+export function portfolioFailed(
+  plan: Execution,
+  at: string,
+  reason: { es: string; en: string },
+  held?: number,
+): Execution {
   return {
     ...plan,
     status: 'failed',
@@ -193,7 +215,15 @@ export function portfolioFailed(plan: Execution, at: string, reason: { es: strin
       ...s,
       status: 'failed',
       attempts: 1,
-      error: { code: 'not_confirmed', message: reason.en, at, reason },
+      error: {
+        code: 'not_confirmed',
+        message: reason.en,
+        at,
+        reason,
+        ...(held === undefined
+          ? {}
+          : { verified: optimizerRead(s.params as OptimizerPortfolioParams, at, held) }),
+      },
       finishedAt: at,
     })),
   };

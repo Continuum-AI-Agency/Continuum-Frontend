@@ -14,10 +14,14 @@
 //                    then created when the reader may approve.
 //   Espera a un administrador   the brand's rule or autopilot's; who approved or asked; «Descartar»
 //                    when the server lets this reader withdraw it; an admin approves it as admin.
-//   Aplicado         created and read back: how many ad sets it holds, when, who; «Deshacer».
-//   No se aplicó     the Optimizer's reason; «Reintentar»; «Ajustar» files a new card with the same
-//                    data (PC2) and opens it to adjust. The server discards only a plan still to
-//                    approve, so a failed one offers no «Descartar».
+//   Aplicado         created and read back: how many ad sets it holds, when the Optimizer runs its
+//                    first pass on it, when, who; «Deshacer».
+//   No se aplicó     the Optimizer's reason and how many ad sets stayed in on the re-read;
+//                    «Reintentar»; «Ajustar» files a new card with the same data (PC2) and opens it
+//                    to adjust; «Descartar» sets the failed card aside (nothing of it stays applied).
+//
+// Money inside the card is written as the approved mockups do, «$9,800» with no ISO code: Jaina's
+// lead above the card names the currency.
 
 import {
   type Execution,
@@ -29,8 +33,10 @@ import {
   executionCardStateOf,
   executionHasRed,
   executionLanguageOf,
-  formatLiveMoney,
   type LiveExecutionPlanFrame,
+  liveJoinMoney,
+  liveNumberFormat,
+  liveNumberLocale,
   type OptimizerPortfolioParams,
   optimizerPortfolioAutopilotRules,
   optimizerPortfolioDailyTotalOf,
@@ -72,8 +78,19 @@ type PortfolioStep = ExecutionStep & { params: OptimizerPortfolioParams };
 
 /** The Optimizer's own page, where its portfolios live. */
 const OPTIMIZER_HREF = '/scale?tab=performance';
-/** Autopilot's limits when a card is switched to it: the raise one cycle may make, today's total. */
+/** Autopilot's limits when a card without them is switched to it: 30% a cycle, today's total. */
 const DEFAULT_MAX_CHANGE_PCT = 0.3;
+
+/** Money as the mockups write it inside the card: «$9,800», no ISO code (digit rule of the rest). */
+const cardMoney = (value: number, currency: string | null, language: 'es' | 'en') => {
+  const magnitude = Math.abs(value);
+  const digits = magnitude >= 100 ? 0 : 2;
+  const body = liveNumberFormat(liveNumberLocale(language, currency), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(magnitude);
+  return liveJoinMoney(value < 0, body, currency, false);
+};
 
 const STATE_TONE: Record<ExecutionCardState, StatusTone> = {
   to_approve: 'pend',
@@ -109,7 +126,9 @@ const draftOf = (params: OptimizerPortfolioParams): Draft => ({
 
 /**
  * The step «Ajustar» saves: the ad sets kept, the daily total they add up to, and autopilot's
- * limits (the card's own, or 30% and today's total when the card is switched to it).
+ * limits. The limits a card carries stay with it in every mode (only autopilot arms them); a card
+ * without them takes 30% (the default, said so) and today's total when switched to autopilot. A
+ * daily cap that was today's total follows the ad sets kept.
  */
 export function adjustedParams(params: OptimizerPortfolioParams, draft: Draft): OptimizerPortfolioParams {
   const { autopilot, ...rest } = params;
@@ -117,10 +136,17 @@ export function adjustedParams(params: OptimizerPortfolioParams, draft: Draft): 
   const kept = { ...rest, name: draft.name.trim(), applyMode: draft.mode, adsets };
   const dailyTotal = optimizerPortfolioDailyTotalOf(kept);
   const next = { ...kept, dailyTotal };
-  if (draft.mode !== 'autopilot') return next;
+  if (!autopilot && draft.mode !== 'autopilot') return next;
+  const limits = autopilot ?? {
+    maxChangePct: DEFAULT_MAX_CHANGE_PCT,
+    maxDailyApply: dailyTotal,
+    maxChangeSource: 'default' as const,
+  };
+  const followsTotal =
+    !autopilot || autopilot.maxDailyApply === optimizerPortfolioDailyTotalOf(params);
   return {
     ...next,
-    autopilot: autopilot ?? { maxChangePct: DEFAULT_MAX_CHANGE_PCT, maxDailyApply: dailyTotal },
+    autopilot: { ...limits, maxDailyApply: followsTotal ? dailyTotal : limits.maxDailyApply },
   };
 }
 
@@ -156,7 +182,7 @@ export function PortfolioPlanCard({ frame }: { frame: LiveExecutionPlanFrame }) 
 
   const params = step.params;
   const target = step.diff.target;
-  const money = (value: number) => formatLiveMoney(value, target?.currency ?? null, language);
+  const money = (value: number) => cardMoney(value, target?.currency ?? null, language);
   const said = (field: string, after: ExecutionDiffRow['after']) =>
     diffRowWords({ field, label: field, before: null, after }, target, language);
   const unit = words.unit(params.objective);
@@ -178,8 +204,17 @@ export function PortfolioPlanCard({ frame }: { frame: LiveExecutionPlanFrame }) 
     execution.approval.withdrawable === true &&
     runner.refused !== 'already_started' &&
     runner.refused !== 'cannot_withdraw';
+  // «No se aplicó» (mockup 5): a failed card is set aside while nothing of it stays applied.
+  const canSetAside =
+    state === 'not_applied' &&
+    execution.status === 'failed' &&
+    frame.actions.includes('discard') &&
+    access.canApprove &&
+    execution.steps.every((one) => one.status !== 'done' && one.status !== 'running');
   const canDiscard =
-    (frame.actions.includes('discard') && access.canApprove && canAdjust) || canWithdraw;
+    (frame.actions.includes('discard') && access.canApprove && canAdjust) ||
+    canWithdraw ||
+    canSetAside;
   const failed = step.status === 'failed' ? step : null;
   const undoable =
     step.status === 'done' && step.undo.available && access.canApprove;
@@ -192,7 +227,10 @@ export function PortfolioPlanCard({ frame }: { frame: LiveExecutionPlanFrame }) 
   const free = credits.unmetered || credits.total === 0;
   const reversible = step.undo.available && step.changeClass !== 'irreversible';
   const verified = step.result?.verified ?? null;
-  const heldRow = verified?.rows.find((row) => row.field === 'portfolio_adsets');
+  // The re-read that confirmed it, or the one that failed it (kept on the error).
+  const reread = verified ?? step.error?.verified ?? null;
+  const heldRow = reread?.rows.find((row) => row.field === 'portfolio_adsets');
+  const nextCycleAt = step.result?.nextCycleAt ?? null;
   const held = typeof heldRow?.actual === 'number' ? heldRow.actual : null;
   const approver = execution.approval.approvedByName?.trim() || null;
   const approverRole = execution.approval.approvedByRole ?? null;
@@ -279,6 +317,7 @@ export function PortfolioPlanCard({ frame }: { frame: LiveExecutionPlanFrame }) 
         words={words}
         language={language}
         said={said}
+        money={money}
         total={optimizerPortfolioDailyTotalOf(of)}
       />
     ) : null;
@@ -348,8 +387,8 @@ export function PortfolioPlanCard({ frame }: { frame: LiveExecutionPlanFrame }) 
 
       {shown ? (
         <>
-          <label className="flex items-center gap-[10px] text-[11.5px] text-[var(--live-chrome-ink-muted)]">
-            <span className="w-[52px] flex-none">{words.name}</span>
+          <label className="flex items-center gap-[10px] text-[11.5px] text-[var(--live-chrome-ink-muted)] max-sm:gap-[8px]">
+            <span className="w-[52px] flex-none max-sm:w-[44px]">{words.name}</span>
             <span className="flex h-[28px] min-w-0 flex-1 items-center gap-[6px] rounded-[7px] border border-[var(--live-chrome-accent)] bg-[var(--live-chrome-app)] px-[9px] shadow-[0_0_0_3px_var(--live-chrome-accent-soft)]">
               <input
                 className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[12.5px] text-[var(--live-chrome-ink)] outline-none"
@@ -390,39 +429,51 @@ export function PortfolioPlanCard({ frame }: { frame: LiveExecutionPlanFrame }) 
               ].join(' ')}
             </p>
           )}
-          <SetList
-            params={params}
-            words={words}
-            money={money}
-            unit={unit}
-            chosen={draft.chosen}
-            onToggle={(id) =>
-              setDraft(
-                (current) =>
-                  current && {
-                    ...current,
-                    chosen: current.chosen.includes(id)
-                      ? current.chosen.filter((one) => one !== id)
-                      : [...current.chosen, id],
-                  },
-              )
-            }
-          />
-          <p
-            className="m-0 flex flex-wrap items-baseline gap-[6px] rounded-[8px] bg-[var(--live-chrome-side)] px-[9px] py-[7px] text-[11.5px] text-[var(--live-chrome-ink-muted)]"
-            data-testid="portfolio-total"
-          >
-            <span>{said('portfolio_daily_total', edited.dailyTotal).label}</span>
-            <b className="text-[14px] font-bold tabular-nums text-[var(--live-chrome-ink)]">
-              {money(edited.dailyTotal)}
-            </b>
-            <span>{words.totalOf(edited.adsets.length)}</span>
-          </p>
-          {edited.adsets.length === 0 ? (
-            <p className="m-0 text-[11.5px] font-medium text-[var(--live-chrome-bad)]" role="alert">
-              {words.pickOne}
-            </p>
-          ) : null}
+          {draft.mode === 'autopilot' ? (
+            // Mockup 6-modo: on autopilot the ad sets read as on the card (no boxes, the best cost
+            // in green) and the limits box carries the daily cap. The boxes and «Total diario» are
+            // the other modes' (mockup 2-ajustar).
+            <SetList params={edited} words={words} money={money} unit={unit} />
+          ) : (
+            <>
+              <SetList
+                params={params}
+                words={words}
+                money={money}
+                unit={unit}
+                chosen={draft.chosen}
+                onToggle={(id) =>
+                  setDraft(
+                    (current) =>
+                      current && {
+                        ...current,
+                        chosen: current.chosen.includes(id)
+                          ? current.chosen.filter((one) => one !== id)
+                          : [...current.chosen, id],
+                      },
+                  )
+                }
+              />
+              <p
+                className="m-0 flex flex-wrap items-baseline gap-[6px] rounded-[8px] bg-[var(--live-chrome-side)] px-[9px] py-[7px] text-[11.5px] text-[var(--live-chrome-ink-muted)]"
+                data-testid="portfolio-total"
+              >
+                <span>{said('portfolio_daily_total', edited.dailyTotal).label}</span>
+                <b className="text-[14px] font-bold tabular-nums text-[var(--live-chrome-ink)]">
+                  {money(edited.dailyTotal)}
+                </b>
+                <span>{words.totalOf(edited.adsets.length)}</span>
+              </p>
+              {edited.adsets.length === 0 ? (
+                <p
+                  className="m-0 text-[11.5px] font-medium text-[var(--live-chrome-bad)]"
+                  role="alert"
+                >
+                  {words.pickOne}
+                </p>
+              ) : null}
+            </>
+          )}
           <Facts>
             {draft.mode === 'autopilot' && !isAdmin ? (
               <Fact icon={Shield}>{words.adminTurnsOn}</Fact>
@@ -532,6 +583,11 @@ export function PortfolioPlanCard({ frame }: { frame: LiveExecutionPlanFrame }) 
             <KvRow field="portfolio_adsets" label={adsetsLabel} good>
               {words.heldOf(held ?? params.adsets.length, params.adsets.length)}
             </KvRow>
+            {nextCycleAt ? (
+              <KvRow field="portfolio_next_cycle" label={words.firstRun[params.applyMode]}>
+                {words.when(nextCycleAt)}
+              </KvRow>
+            ) : null}
           </Kv>
           {limitsOf(params)}
           <Facts>
@@ -847,7 +903,7 @@ function SetList({
   return (
     <div
       className={cn(
-        'grid gap-x-[10px]',
+        'grid gap-x-[10px] max-sm:gap-x-[8px]',
         edit
           ? 'grid-cols-[16px_minmax(0,1fr)_auto_auto]'
           : 'grid-cols-[minmax(0,1fr)_auto_auto]',
@@ -985,17 +1041,20 @@ function Limits({
   words,
   language,
   said,
+  money,
   total,
 }: {
   params: OptimizerPortfolioParams;
   words: PortfolioCopy;
   language: 'es' | 'en';
   said: (field: string, after: number) => { label: string; after: string };
+  money: (value: number) => string;
   total: number;
 }) {
   if (!params.autopilot) return null;
   const change = said('portfolio_max_change_pct', params.autopilot.maxChangePct);
   const cap = said('portfolio_max_daily_apply', params.autopilot.maxDailyApply);
+  const source = params.autopilot.maxChangeSource;
   const row = 'flex items-baseline gap-[8px] tabular-nums';
   return (
     <div
@@ -1010,14 +1069,17 @@ function Limits({
         <span className="w-[140px] flex-none text-[11.5px] text-[var(--live-chrome-ink-muted)]">
           {change.label}
         </span>
-        <b className="text-[12.5px] font-semibold">{change.after}</b>
+        <b className="text-[12.5px] font-semibold">
+          {change.after}
+          {source ? <Small>{words.limitSource[source]}</Small> : null}
+        </b>
       </div>
       <div className={row} data-testid="portfolio-limit">
         <span className="w-[140px] flex-none text-[11.5px] text-[var(--live-chrome-ink-muted)]">
           {cap.label}
         </span>
         <b className="text-[12.5px] font-semibold">
-          {cap.after}
+          {money(params.autopilot.maxDailyApply)}
           {params.autopilot.maxDailyApply === total ? <Small>{words.todayTotal}</Small> : null}
         </b>
       </div>
@@ -1042,12 +1104,13 @@ function ModePicker({
   said: (field: string, after: string) => { after: string };
 }) {
   const group = useId();
-  // On a phone the three modes take the row under their label, so they fit on one line.
+  // Inline beside its label, as the mockups draw it; on a phone the segments are tighter so the
+  // three fit on the label's line, and a screen too narrow for them takes them to the next line.
   return (
-    <div className="flex items-center gap-[10px] text-[11.5px] text-[var(--live-chrome-ink-muted)] max-sm:flex-col max-sm:items-stretch max-sm:gap-[4px]">
-      <span className="w-[52px] flex-none">{words.mode}</span>
+    <div className="flex flex-wrap items-center gap-x-[10px] gap-y-[4px] text-[11.5px] text-[var(--live-chrome-ink-muted)] max-sm:gap-x-[8px]">
+      <span className="w-[52px] flex-none max-sm:w-[44px]">{words.mode}</span>
       <div
-        className="inline-flex max-w-full flex-wrap rounded-[8px] bg-[var(--live-chrome-neutral-soft)] p-[2px] max-sm:flex-nowrap"
+        className="inline-flex max-w-full flex-nowrap rounded-[8px] bg-[var(--live-chrome-neutral-soft)] p-[2px]"
         role="radiogroup"
         aria-label={words.mode}
       >
@@ -1057,7 +1120,7 @@ function ModePicker({
             <label
               key={mode}
               className={cn(
-                'inline-flex h-[24px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] px-[10px] text-[11.5px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--live-chrome-accent)] max-sm:h-auto max-sm:min-h-[36px] max-sm:flex-1 max-sm:px-[6px]',
+                'inline-flex h-[24px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] px-[10px] text-[11.5px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--live-chrome-accent)] max-sm:h-auto max-sm:min-h-[36px] max-sm:px-[7px] max-sm:text-[11px]',
                 on
                   ? 'bg-[var(--live-chrome-app)] font-semibold text-[var(--live-chrome-ink)] shadow-[0_1px_2px_rgba(20,10,60,0.1)]'
                   : 'font-medium text-[var(--live-chrome-ink-muted)]',

@@ -6,7 +6,8 @@
 // approve, discard, retry, undo); nothing leaves the browser.
 //
 //   ?state=1-propone | 2-ajustar | 3-admin | 4-aplicado | 5-no-aplicado | 6-modo | 7-auto-admin
-//          | 8-auto-activo        (2 and 6 start as 1: «Ajustar» opens the editor)
+//          | 8-auto-activo        (2 starts as 1 and 6 as the autopilot card Jaina files for an
+//                                  autopilot ask: «Ajustar» opens the editor)
 //   ?lang=es|en                   the brand's language (the card's words follow it)
 //   ?access=unknown|member|admin  what the server says of the reader (unknown: no canApproveAdmin)
 
@@ -31,6 +32,7 @@ import {
   portfolioFailed,
   portfolioPlan,
   waitingAdmin,
+  withBrandLimits,
 } from '@/components/live/execute/__fixtures__/portfolio';
 import { ExecutionPlanCard } from '@/components/live/execute/ExecutionPlanCard';
 import { LiveContextProvider } from '@/components/live/shell/LiveContext';
@@ -42,6 +44,14 @@ const PLAN_ID = '00000000-0000-4000-8000-00000000b501';
 const STEP_ID = '00000000-0000-4000-8000-00000000b502';
 const REFILED_ID = '00000000-0000-4000-8000-00000000b503';
 const AT = '2027-01-02T16:40:00.000Z';
+
+/** The Optimizer's first pass, today 20 minutes after the approval's clock time (mockups 4 and 8). */
+const firstCycleToday = () => {
+  const at = new Date(AT);
+  const when = new Date();
+  when.setHours(at.getHours(), at.getMinutes() + 20, 0, 0);
+  return when.toISOString();
+};
 const APPLY_MS = 1_800;
 
 const STATES = [
@@ -87,19 +97,37 @@ const planWith = (params: OptimizerPortfolioParams, language: 'es' | 'en', id = 
   portfolioPlan({ params, language, id, stepId: id === PLAN_ID ? STEP_ID : `${id.slice(0, -1)}4` });
 
 function planOf(state: State, language: 'es' | 'en'): Execution {
-  const recommend = planWith(PORTFOLIO_PARAMS, language);
+  // As Jaina files them now: a card to recommend carries the brand's limits, unarmed.
+  const recommend = planWith(withBrandLimits(PORTFOLIO_PARAMS), language);
   const autopilot = planWith(autopilotParams(), language);
   switch (state) {
     case '3-admin':
       return waitingAdmin(recommend, AT);
     case '4-aplicado':
-      return portfolioApplied(recommend, AT, optimizerRead(PORTFOLIO_PARAMS, AT));
+      return portfolioApplied(
+        recommend,
+        AT,
+        optimizerRead(PORTFOLIO_PARAMS, AT),
+        'Ana',
+        'operator',
+        firstCycleToday(),
+      );
     case '5-no-aplicado':
-      return portfolioFailed(recommend, AT, WORDS[language].failed);
+      // The re-read found 4 of the 6 ad sets: «6 pedidos · 4 quedaron dentro al releer».
+      return portfolioFailed(recommend, AT, WORDS[language].failed, 4);
+    case '6-modo':
+      return autopilot;
     case '7-auto-admin':
       return waitingAdmin(autopilot, AT);
     case '8-auto-activo':
-      return portfolioApplied(autopilot, AT, optimizerRead(autopilotParams(), AT), 'Ana', 'admin');
+      return portfolioApplied(
+        autopilot,
+        AT,
+        optimizerRead(autopilotParams(), AT),
+        'Ana',
+        'admin',
+        firstCycleToday(),
+      );
     default:
       return recommend;
   }
@@ -160,9 +188,9 @@ function installStandInBackend(first: Execution, admin: boolean) {
       return keep(portfolioApplied(current, at, optimizerRead(params, at), 'Tú', admin ? 'admin' : 'operator'));
     }
     if (rest === '/discard')
+      // Set aside where it stands (to approve, or failed): the card says «Descartado».
       return keep({
         ...current,
-        status: 'draft',
         approval: { ...current.approval, discardedAt: new Date().toISOString() },
       });
     if (rest === '/undo')
@@ -215,7 +243,7 @@ export function LivePortfolioHarness() {
             value={{ brandId: EXECUTE_BRAND_ID, canvasId: null, canvasLocked: false }}
           >
             <main
-              className="min-h-screen bg-[var(--live-chrome-app)] px-[16px] py-[24px] text-[var(--live-chrome-ink)]"
+              className="min-h-screen bg-[var(--live-chrome-app)] px-[14px] py-[24px] text-[var(--live-chrome-ink)] sm:px-[16px]"
               data-testid="live-portfolio-harness"
               data-state={state}
             >

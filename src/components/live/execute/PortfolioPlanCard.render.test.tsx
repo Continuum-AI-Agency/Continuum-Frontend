@@ -119,6 +119,9 @@ const kv = () =>
   screen.getAllByTestId('portfolio-kv-row').map((row) => [row.dataset.field, row.textContent]);
 const sets = () => screen.getAllByTestId('portfolio-set').map((row) => row.textContent);
 const writes = () => sent.filter((s) => s.method !== 'GET');
+/** «Primer análisis · hoy, 10:42» as the kv row reads it: a label, a day, a time. */
+const FIRST_RUN = (label: string) =>
+  new RegExp(`^${label}(hoy|mañana|\\d{1,2} \\S+), \\d{2}:\\d{2}$`);
 const portfolioParamsOf = (body: unknown) =>
   (body as { steps: Array<{ title: string; params: typeof PORTFOLIO_PARAMS }> }).steps[0];
 
@@ -162,21 +165,21 @@ describe('Por aprobar', () => {
     expect(kv()).toEqual([
       ['portfolio_objective', 'ObjetivoLeadscosto por lead'],
       ['portfolio_mode', 'ModoRecomendarte propone, tú apruebas'],
-      ['portfolio_daily_total', 'Total diario$1,650 MXNla suma de hoy'],
+      ['portfolio_daily_total', 'Total diario$1,650la suma de hoy'],
     ]);
     expect(text('portfolio-sets-head')).toBe('6 conjuntos · gasto y costo por lead, 7 días');
     expect(sets()).toEqual([
-      'Mujeres 25–40 · Intereses fitness$9,800 MXN$128 MXN por lead',
-      'Lookalike 3% · Clientas$8,900 MXN$136 MXN por lead',
-      'Hombres 25–45 · Cerca del estudio$7,200 MXN$151 MXN por lead',
-      'Advantage+ · Audiencia amplia$6,400 MXN$149 MXN por lead',
-      'Reels · Intereses yoga$5,100 MXN$162 MXN por lead',
-      'Estudiantes 18–24$3,900 MXN$187 MXN por lead',
+      'Mujeres 25–40 · Intereses fitness$9,800$128 por lead',
+      'Lookalike 3% · Clientas$8,900$136 por lead',
+      'Hombres 25–45 · Cerca del estudio$7,200$151 por lead',
+      'Advantage+ · Audiencia amplia$6,400$149 por lead',
+      'Reels · Intereses yoga$5,100$162 por lead',
+      'Estudiantes 18–24$3,900$187 por lead',
     ]);
     // The cheapest result is marked, as the mockup's green figure.
     const best = screen.getAllByTestId('portfolio-set').filter((row) => row.dataset.best === 'true');
     expect(best.map((row) => row.textContent)).toEqual([
-      'Mujeres 25–40 · Intereses fitness$9,800 MXN$128 MXN por lead',
+      'Mujeres 25–40 · Intereses fitness$9,800$128 por lead',
     ]);
     expect(text('portfolio-left-out')).toBe(
       'Quedan fuera: «Remarketing 30 días» ya está en el portafolio «Remarketing · CPA» · «Prospección Advantage» tiene presupuesto de campaña.',
@@ -222,8 +225,8 @@ describe('Por aprobar', () => {
     });
     render(<Card frame={frameOf(bare)} />);
     expect(sets()).toEqual([
-      'Mujeres 25–40 · Intereses fitness$9,800 MXNsin resultados',
-      'Lookalike 3% · Clientas—$136 MXN por lead',
+      'Mujeres 25–40 · Intereses fitness$9,800sin resultados',
+      'Lookalike 3% · Clientas—$136 por lead',
     ]);
     expect(screen.queryByTestId('portfolio-left-out')).toBeNull();
   });
@@ -255,7 +258,10 @@ describe('Por aprobar', () => {
     expect(limits.getByText('Límites del Optimizador')).toBeTruthy();
     expect(
       screen.getAllByTestId('portfolio-limit').map((row) => row.textContent),
-    ).toEqual(['Cambio máximo por ciclo30%', 'Tope diario$1,650 MXNel total de hoy']);
+    ).toEqual([
+      'Cambio máximo por ciclo30%el límite de subida de la marca',
+      'Tope diario$1,650el total de hoy',
+    ]);
     expect(limits.getByText(optimizerPortfolioAutopilotRules('es'))).toBeTruthy();
     expect(text('portfolio-mode-note')).toBe(optimizerPortfolioModeNote('autopilot').es);
     expect(text('portfolio-facts')).toBe('Lo activa un adminSin costo en créditosSe puede deshacer');
@@ -306,11 +312,11 @@ describe('Ajustar', () => {
     );
     const checks = screen.getAllByTestId('portfolio-set-check') as HTMLInputElement[];
     expect(checks.map((box) => box.checked)).toEqual([true, true, true, true, true, true]);
-    expect(text('portfolio-total')).toBe('Total diario$1,650 MXN· la suma de hoy de 6 conjuntos');
+    expect(text('portfolio-total')).toBe('Total diario$1,650· la suma de hoy de 6 conjuntos');
     await act(async () => {
       fireEvent.click(checks[5]!);
     });
-    expect(text('portfolio-total')).toBe('Total diario$1,450 MXN· la suma de hoy de 5 conjuntos');
+    expect(text('portfolio-total')).toBe('Total diario$1,450· la suma de hoy de 5 conjuntos');
     expect(text('portfolio-save')).toBe('Crear con 5 conjuntos');
     expect(text('portfolio-cancel')).toBe('Cancelar ajustes');
     // No ad set left: nothing to create.
@@ -360,7 +366,11 @@ describe('Ajustar', () => {
     await click('portfolio-save');
     const saved = portfolioParamsOf(writes()[0]?.body)?.params;
     expect(saved?.applyMode).toBe('autopilot');
-    expect(saved?.autopilot).toEqual({ maxChangePct: 0.3, maxDailyApply: 1650 });
+    expect(saved?.autopilot).toEqual({
+      maxChangePct: 0.3,
+      maxDailyApply: 1650,
+      maxChangeSource: 'default',
+    });
     expect(writes().map((s) => s.method)).toEqual(['PATCH', 'POST']);
     expect(text('execution-plan-state')).toBe('Espera a un administrador');
   });
@@ -405,31 +415,79 @@ describe('Ajustar', () => {
     render(<Card frame={frameOf(plan, ADMIN)} />);
     await click('execution-plan-edit');
     await act(async () => {
-      fireEvent.click(screen.getByRole('radio', { name: 'Piloto automático' }));
       fireEvent.click((screen.getAllByTestId('portfolio-set-check') as HTMLInputElement[])[5]!);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Piloto automático' }));
     });
     expect(text('portfolio-mode-note')).toBe(optimizerPortfolioModeNote('autopilot').es);
     expect(screen.getAllByTestId('portfolio-limit').map((row) => row.textContent)).toEqual([
-      'Cambio máximo por ciclo30%',
-      'Tope diario$1,450 MXNel total de hoy',
+      'Cambio máximo por ciclo30%el límite por defecto',
+      'Tope diario$1,450el total de hoy',
     ]);
     expect(text('portfolio-save')).toBe('Crear en piloto automático');
     await click('portfolio-save');
     expect(portfolioParamsOf(writes()[0]?.body)?.params).toMatchObject({
       applyMode: 'autopilot',
-      autopilot: { maxChangePct: 0.3, maxDailyApply: 1450 },
+      autopilot: { maxChangePct: 0.3, maxDailyApply: 1450, maxChangeSource: 'default' },
       dailyTotal: 1450,
     });
   });
 
-  it('an autopilot card keeps its own limits when adjusted, and leaving autopilot drops them', async () => {
+  // Mockup 6-modo: on autopilot the editor lists the ad sets as the card does (no boxes, the best
+  // cost in green) and the limits box carries the daily cap; «Total diario» is the other modes'.
+  it('on autopilot the ad sets are listed without boxes and no «Total diario» row; the limits carry it', async () => {
+    const auto = portfolioPlan({ params: autopilotParams() });
+    render(<Card frame={frameOf(auto, MEMBER)} />);
+    await click('execution-plan-edit');
+    expect(screen.queryAllByTestId('portfolio-set-check')).toHaveLength(0);
+    expect(screen.queryByTestId('portfolio-total')).toBeNull();
+    expect(sets()).toHaveLength(6);
+    const best = screen.getAllByTestId('portfolio-set').filter((row) => row.dataset.best === 'true');
+    expect(best.map((row) => row.textContent)).toEqual([
+      'Mujeres 25–40 · Intereses fitness$9,800$128 por lead',
+    ]);
+    expect(screen.getAllByTestId('portfolio-limit').map((row) => row.textContent)).toEqual([
+      'Cambio máximo por ciclo30%el límite de subida de la marca',
+      'Tope diario$1,650el total de hoy',
+    ]);
+    expect(text('portfolio-facts')).toBe('Lo activa un adminSin costo en créditosSe puede deshacer');
+    // Back on Recomendar, the boxes and the total come back.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Recomendar' }));
+    });
+    expect(screen.getAllByTestId('portfolio-set-check')).toHaveLength(6);
+    expect(text('portfolio-total')).toBe('Total diario$1,650· la suma de hoy de 6 conjuntos');
+  });
+
+  it('a card that carries the brand’s limits switches to autopilot with them', async () => {
+    const carried = portfolioPlan({
+      params: {
+        ...PORTFOLIO_PARAMS,
+        autopilot: { maxChangePct: 0.2, maxDailyApply: 1650, maxChangeSource: 'brand_raise_limit' },
+      },
+    });
+    render(<Card frame={frameOf(carried, ADMIN)} />);
+    // A card to recommend never shows the limits it carries.
+    expect(screen.queryByTestId('portfolio-limits')).toBeNull();
+    await click('execution-plan-edit');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Piloto automático' }));
+    });
+    expect(screen.getAllByTestId('portfolio-limit').map((row) => row.textContent)).toEqual([
+      'Cambio máximo por ciclo20%el límite de subida de la marca',
+      'Tope diario$1,650el total de hoy',
+    ]);
+  });
+
+  it('an autopilot card keeps its own limits when adjusted, and leaving autopilot keeps them unarmed', async () => {
     const auto = portfolioPlan({ params: { ...autopilotParams(), autopilot: { maxChangePct: 0.2, maxDailyApply: 1500 } } });
     respond = () => auto;
     render(<Card frame={frameOf(auto, ADMIN)} />);
     await click('execution-plan-edit');
     expect(screen.getAllByTestId('portfolio-limit').map((row) => row.textContent)).toEqual([
       'Cambio máximo por ciclo20%',
-      'Tope diario$1,500 MXN',
+      'Tope diario$1,500',
     ]);
     await click('portfolio-save');
     expect(portfolioParamsOf(writes()[0]?.body)?.params.autopilot).toEqual({
@@ -446,7 +504,28 @@ describe('Ajustar', () => {
     await click('portfolio-save');
     const saved = portfolioParamsOf(writes()[0]?.body)?.params;
     expect(saved?.applyMode).toBe('recommend');
-    expect(saved && 'autopilot' in saved).toBe(false);
+    // Carried, not armed: only an autopilot card sends them to the Optimizer.
+    expect(saved?.autopilot).toEqual({ maxChangePct: 0.2, maxDailyApply: 1500 });
+  });
+
+  it('a daily cap that was today’s total follows the ad sets kept', async () => {
+    const auto = portfolioPlan({ params: autopilotParams() });
+    render(<Card frame={frameOf(auto, ADMIN)} />);
+    await click('execution-plan-edit');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Recomendar' }));
+    });
+    await act(async () => {
+      fireEvent.click((screen.getAllByTestId('portfolio-set-check') as HTMLInputElement[])[5]!);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Piloto automático' }));
+    });
+    expect(sets()).toHaveLength(5);
+    expect(screen.getAllByTestId('portfolio-limit').map((row) => row.textContent)).toEqual([
+      'Cambio máximo por ciclo30%el límite de subida de la marca',
+      'Tope diario$1,450el total de hoy',
+    ]);
   });
 
   it('a reader who cannot approve saves the adjustments only', async () => {
@@ -473,7 +552,7 @@ describe('Espera a un administrador', () => {
     expect(text('execution-plan-state')).toBe('Espera a un administrador');
     expect(kv()).toEqual([
       ['portfolio_mode', 'ModoRecomendar'],
-      ['portfolio_daily_total', 'Total diario$1,650 MXNla suma de hoy'],
+      ['portfolio_daily_total', 'Total diario$1,650la suma de hoy'],
       ['portfolio_adsets', 'Conjuntos6 conjuntos · Ver'],
     ]);
     expect(text('portfolio-waiting')).toBe(
@@ -518,10 +597,14 @@ describe('Aplicado', () => {
     render(<Card frame={frameOf(portfolioApplied(plan, AT, optimizerRead(PORTFOLIO_PARAMS, AT)))} />);
     expect(text('execution-plan-state')).toBe('Aplicado');
     expect(text('portfolio-title')).toBe(`Portafolio «${PORTFOLIO_NAME}» creado`);
-    expect(kv()).toEqual([
+    expect(kv().slice(0, 2)).toEqual([
       ['portfolio_mode', 'ModoRecomendar'],
       ['portfolio_adsets', 'Conjuntos6 de 6 dentro'],
     ]);
+    // When the Optimizer runs its first analysis, read back with the portfolio.
+    const [field, first] = kv()[2] ?? [];
+    expect(field).toBe('portfolio_next_cycle');
+    expect(first).toMatch(FIRST_RUN('Primer análisis'));
     expect(text('portfolio-confirmed')).toMatch(
       /^Creado en Continuum · confirmado al releer el Optimizador · \d{2}:\d{2}$/,
     );
@@ -533,6 +616,29 @@ describe('Aplicado', () => {
     const open = screen.getByTestId('portfolio-open-optimizer');
     expect(open.textContent).toBe('Abrir en Optimizador');
     expect(open.getAttribute('href')).toContain('/scale?tab=performance');
+  });
+
+  it('says the day of the first analysis: today, tomorrow, or its date', () => {
+    const now = new Date();
+    const at = (days: number) => {
+      const when = new Date(now);
+      when.setDate(now.getDate() + days);
+      return when.toISOString();
+    };
+    const first = (days: number) =>
+      portfolioApplied(plan, AT, optimizerRead(PORTFOLIO_PARAMS, AT), 'Ana', 'operator', at(days));
+    render(<Card frame={frameOf(first(0))} />);
+    expect(kv()[2]?.[1]).toMatch(/^Primer análisishoy, \d{2}:\d{2}$/);
+    cleanup();
+    render(<Card frame={frameOf(first(1))} />);
+    expect(kv()[2]?.[1]).toMatch(/^Primer análisismañana, \d{2}:\d{2}$/);
+    cleanup();
+    render(<Card frame={frameOf(first(5))} />);
+    expect(kv()[2]?.[1]).toMatch(/^Primer análisis\d{1,2} \S+, \d{2}:\d{2}$/);
+    cleanup();
+    // A read that did not say when leaves the row out.
+    render(<Card frame={frameOf(portfolioApplied(plan, AT, optimizerRead(PORTFOLIO_PARAMS, AT), 'Ana', 'operator', null))} />);
+    expect(kv().map(([row]) => row)).toEqual(['portfolio_mode', 'portfolio_adsets']);
   });
 
   it('never says «Aplicado» or «creado» when nothing read the Optimizer back', () => {
@@ -553,10 +659,12 @@ describe('Aplicado', () => {
     );
     expect(text('portfolio-title')).toBe(`Portafolio «${PORTFOLIO_NAME}» creado en piloto automático`);
     expect(screen.getAllByTestId('portfolio-limit').map((row) => row.textContent)).toEqual([
-      'Cambio máximo por ciclo30%',
-      `Tope diario$1,650 MXNel total de hoy`,
+      'Cambio máximo por ciclo30%el límite de subida de la marca',
+      `Tope diario$1,650el total de hoy`,
     ]);
-    expect(text('execution-plan-approved-by')).toBe('Lo activó Ana (administrador)');
+    expect(kv()[2]?.[1]).toMatch(FIRST_RUN('Primer ciclo'));
+    // The mockup's role word: «(admin)»; a teammate stays «(operador)».
+    expect(text('execution-plan-approved-by')).toBe('Lo activó Ana (admin)');
     expect(text('portfolio-applied-note')).toBe(
       'Crearlo no tocó Meta. Desde ahora el Optimizador aplica los movimientos en Meta por sí solo, dentro de estos límites.',
     );
@@ -569,26 +677,43 @@ describe('No se aplicó', () => {
     es: 'Al releer el Optimizador, 2 de los 6 conjuntos no quedaron dentro: «Reels · Intereses yoga» y «Estudiantes 18–24». Deshice lo creado: no quedó ningún portafolio. Meta no cambió.',
     en: 'Reading the Optimizer again, 2 of the 6 ad sets were not in it. I undid what was created: no portfolio is left. Nothing changed in Meta.',
   };
-  const failed = portfolioFailed(plan, AT, reason);
+  const failed = portfolioFailed(plan, AT, reason, 4);
 
-  it('says the Optimizer’s reason in the brand language, and offers Reintentar and Ajustar', async () => {
+  it('says the Optimizer’s reason in the brand language, and offers Reintentar, Ajustar and Descartar', async () => {
     respond = () => failed;
     render(<Card frame={frameOf(failed)} />);
     expect(text('execution-plan-state')).toBe('No se aplicó');
     expect(kv()).toEqual([
       ['portfolio_mode', 'ModoRecomendar'],
-      ['portfolio_adsets', 'Conjuntos6 pedidos'],
+      ['portfolio_adsets', 'Conjuntos6 pedidos · 4 quedaron dentro al releer'],
     ]);
     expect(text('execution-plan-reason')).toBe(reason.es);
     expect(text('execution-plan-approved-by')).toMatch(/^Lo aprobó Ana \(operador\) · \d{2}:\d{2}$/);
     expect(text('execution-plan-retry')).toBe('Reintentar');
     expect(text('execution-plan-edit')).toBe('Ajustar');
-    // The server discards only a plan still to approve: a failed one keeps no «Descartar».
-    expect(screen.queryByTestId('execution-plan-discard')).toBeNull();
+    expect(text('execution-plan-discard')).toBe('Descartar');
     await click('execution-plan-retry');
     expect(writes()[0]?.path).toBe(
       liveExecutionsHttpPath('retry', failed.id, failed.steps[0]?.id ?? ''),
     );
+  });
+
+  it('without the re-read it says only how many were asked for', () => {
+    render(<Card frame={frameOf(portfolioFailed(plan, AT, reason))} />);
+    expect(kv()[1]).toEqual(['portfolio_adsets', 'Conjuntos6 pedidos']);
+  });
+
+  it('«Descartar» sets the failed card aside', async () => {
+    respond = () => ({
+      ...failed,
+      approval: { ...failed.approval, discardedAt: AT, discardedBy: failed.approval.approvedBy },
+    });
+    render(<Card frame={frameOf(failed)} />);
+    await click('execution-plan-discard');
+    expect(writes().map((s) => [s.method, s.path])).toEqual([
+      ['POST', liveExecutionsHttpPath('discard', failed.id)],
+    ]);
+    await waitFor(() => expect(text('execution-plan-state')).toBe('Descartado'));
   });
 
   it('«Ajustar» files a new card with the same data and opens it to adjust (PC2)', async () => {

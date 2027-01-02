@@ -545,6 +545,9 @@ export const OPTIMIZER_PORTFOLIO_LEFT_OUT_REASONS = [
   'lifetime_budget',
 ] as const;
 
+/** Where autopilot's largest change per cycle comes from (the card says it under the figure). */
+export const OPTIMIZER_PORTFOLIO_MAX_CHANGE_SOURCES = ['brand_raise_limit', 'default'] as const;
+
 export const optimizerPortfolioParamsSchema = z
   .object({
     kind: z.literal('optimizer_portfolio'),
@@ -591,12 +594,20 @@ export const optimizerPortfolioParamsSchema = z
     /**
      * The limits autopilot applies within (the Optimizer's own guardrails, both required to arm it):
      * the largest share one cycle moves an ad set's budget, over which a move waits for a person;
-     * and the most the portfolio applies a day, in the account's major units.
+     * and the most the portfolio applies a day, in the account's major units. A card to recommend
+     * or observe may carry them too, so «Ajustar» switches it to autopilot with the brand's own
+     * limit; only an autopilot card asks an admin and sends them to the Optimizer.
      */
     autopilot: z
       .object({
         maxChangePct: z.number().gt(0).max(1),
         maxDailyApply: z.number().positive(),
+        /**
+         * Where the largest change per cycle comes from, said under it on the card: the brand's
+         * raise limit (paid_manage's max_increase_pct, read when the card was filed), or the
+         * default when that could not be read. Absent on cards filed before it was recorded.
+         */
+        maxChangeSource: z.enum(OPTIMIZER_PORTFOLIO_MAX_CHANGE_SOURCES).optional(),
       })
       .optional(),
   })
@@ -708,6 +719,12 @@ export const executionStepResultSchema = z.object({
   undoVerified: executionVerificationSchema.nullable().optional(),
   /** create_ad: the ad it made, read back paused in the ad set that was asked. */
   createdAdId: z.string().min(1).optional(),
+  /**
+   * optimizer_portfolio: when the Optimizer runs its first cycle on the portfolio (its
+   * next_realloc_at, read back with it; enrolling seeds it to now). The card's «Primer análisis» /
+   * «Primer ciclo». Null when the read did not carry it.
+   */
+  nextCycleAt: z.string().min(1).nullable().optional(),
 });
 export type ExecutionStepResult = z.infer<typeof executionStepResultSchema>;
 
@@ -719,6 +736,12 @@ export const executionStepErrorSchema = z.object({
   reason: liveLocalizedSchema.optional(),
   /** create_ad: the platform made this ad but it could not be verified; a retry reads it again. */
   createdAdId: z.string().min(1).optional(),
+  /**
+   * The re-read that failed the step, when one did (optimizer_portfolio: fewer ad sets stayed in
+   * than were asked, and what was created was given back): «6 pedidos · 4 quedaron dentro al
+   * releer».
+   */
+  verified: executionVerificationSchema.optional(),
 });
 export type ExecutionStepError = z.infer<typeof executionStepErrorSchema>;
 

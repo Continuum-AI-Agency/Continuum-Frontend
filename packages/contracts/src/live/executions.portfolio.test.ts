@@ -12,7 +12,9 @@ import {
   executionPlatformOf,
   executionReadableWith,
   executionStepCredits,
+  executionStepErrorSchema,
   executionStepParamsSchema,
+  executionStepResultSchema,
   executionVerificationSchema,
   optimizerPortfolioAutopilotRules,
   optimizerPortfolioDailyTotalOf,
@@ -164,6 +166,59 @@ describe('an Optimizer portfolio step', () => {
         approvalReasons: ['brand requires an approval chain'],
       }),
     ).toBe('needs_admin');
+  });
+
+  it("says where autopilot's largest change per cycle comes from: the brand's raise limit, or the default", () => {
+    for (const maxChangeSource of ['brand_raise_limit', 'default'] as const)
+      expect(
+        optimizerPortfolioParamsSchema.parse({
+          ...PARAMS,
+          applyMode: 'autopilot',
+          autopilot: { maxChangePct: 0.3, maxDailyApply: 1650, maxChangeSource },
+        }).autopilot?.maxChangeSource,
+      ).toBe(maxChangeSource);
+    expect(
+      optimizerPortfolioParamsSchema.safeParse({
+        ...PARAMS,
+        applyMode: 'autopilot',
+        autopilot: { maxChangePct: 0.3, maxDailyApply: 1650, maxChangeSource: 'guess' },
+      }).success,
+    ).toBe(false);
+    // A card to recommend carries the limits too, so «Ajustar» can switch it to autopilot with
+    // the brand's own limit; only an autopilot card asks an admin and arms them.
+    const recommend = optimizerPortfolioParamsSchema.parse({
+      ...PARAMS,
+      autopilot: { maxChangePct: 0.2, maxDailyApply: 1650, maxChangeSource: 'brand_raise_limit' },
+    });
+    expect(optimizerPortfolioNeedsAdmin(recommend)).toBe(false);
+  });
+
+  it('keeps when the Optimizer runs its first cycle, read back with the portfolio', () => {
+    const result = {
+      summary: 'Creado.',
+      platformRef: 'portfolio-1',
+      at: '2027-01-02T16:42:00.000Z',
+      nextCycleAt: '2027-01-02T16:42:05.000Z',
+    };
+    expect(executionStepResultSchema.parse(result).nextCycleAt).toBe('2027-01-02T16:42:05.000Z');
+    expect(
+      executionStepResultSchema.parse({ ...result, nextCycleAt: null }).nextCycleAt,
+    ).toBeNull();
+  });
+
+  it('keeps the re-read that failed a step, so «No se aplicó» says how many ad sets stayed in', () => {
+    const error = executionStepErrorSchema.parse({
+      code: 'not_confirmed',
+      message: 'Reading the Optimizer again, 2 of the 6 ad sets were not in it.',
+      at: '2027-01-02T16:42:00.000Z',
+      verified: {
+        at: '2027-01-02T16:42:00.000Z',
+        method: 'optimizer_read',
+        matched: false,
+        rows: [{ field: 'portfolio_adsets', label: 'Conjuntos', expected: 6, actual: 4 }],
+      },
+    });
+    expect(error.verified?.rows[0]?.actual).toBe(4);
   });
 
   it('reads an Optimizer re-read as a verification that confirms', () => {

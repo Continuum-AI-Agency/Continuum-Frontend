@@ -4,14 +4,18 @@
 // the field labels and mode names too (executionDiffRowWords). These are the lines around them.
 
 import type { ExecutionTeamRole, OptimizerPortfolioParams } from '@continuum/contracts';
-import type { CardLanguage } from './cardCopy';
+import { type CardLanguage, cardDateOf, cardTimeOf } from './cardCopy';
 
 type Mode = OptimizerPortfolioParams['applyMode'];
 type LeftOut = NonNullable<OptimizerPortfolioParams['leftOut']>[number];
+type LimitSource = NonNullable<
+  NonNullable<OptimizerPortfolioParams['autopilot']>['maxChangeSource']
+>;
 
 const ROLE_ES: Record<ExecutionTeamRole, string> = {
   owner: 'propietario',
-  admin: 'administrador',
+  // The approved mockups' word («Lo activó Ana (admin)»); a teammate stays «(operador)».
+  admin: 'admin',
   operator: 'operador',
   viewer: 'lector',
   client: 'cliente',
@@ -49,6 +53,28 @@ const UNIT_EN: Record<string, string> = {
 const who = (name: string, role: ExecutionTeamRole | null, roles: Record<ExecutionTeamRole, string>) =>
   role ? `${name} (${roles[role]})` : name;
 const at = (line: string, time: string | null) => (time ? `${line} · ${time}` : line);
+
+/** The local day of an instant, to tell today and tomorrow apart. */
+const dayOf = (date: Date) => date.toDateString();
+
+/**
+ * When something runs, as the card's kv rows say it: «hoy, 10:42», «mañana, 10:42», or the date
+ * («5 ene, 10:42»), in the reader's time.
+ */
+const whenOf = (iso: string, language: CardLanguage, words: { today: string; tomorrow: string }) => {
+  const when = new Date(iso);
+  const now = new Date();
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  const time = cardTimeOf(iso, language);
+  const day =
+    dayOf(when) === dayOf(now)
+      ? words.today
+      : dayOf(when) === dayOf(tomorrow)
+        ? words.tomorrow
+        : cardDateOf(iso, language);
+  return `${day}, ${time}`;
+};
 
 const ES = {
   eyebrow: 'Portafolio del Optimizador',
@@ -100,6 +126,18 @@ const ES = {
   pickOne: 'Elige al menos un conjunto.',
   limits: 'Límites del Optimizador',
   todayTotal: 'el total de hoy',
+  /** Where the largest change per cycle comes from, said under the figure. */
+  limitSource: {
+    brand_raise_limit: 'el límite de subida de la marca',
+    default: 'el límite por defecto',
+  } satisfies Record<LimitSource, string>,
+  /** The row for the Optimizer's first pass on the new portfolio. */
+  firstRun: {
+    recommend: 'Primer análisis',
+    observe: 'Primer análisis',
+    autopilot: 'Primer ciclo',
+  } satisfies Record<Mode, string>,
+  when: (iso: string) => whenOf(iso, 'es', { today: 'hoy', tomorrow: 'mañana' }),
   adsetsCount: (count: number) => `${count} ${count === 1 ? 'conjunto' : 'conjuntos'}`,
   see: 'Ver',
   hide: 'Ocultar',
@@ -183,6 +221,16 @@ const EN: typeof ES = {
   pickOne: 'Pick at least one ad set.',
   limits: 'Optimizer limits',
   todayTotal: 'today’s total',
+  limitSource: {
+    brand_raise_limit: 'the brand’s raise limit',
+    default: 'the default limit',
+  },
+  firstRun: {
+    recommend: 'First analysis',
+    observe: 'First analysis',
+    autopilot: 'First cycle',
+  },
+  when: (iso) => whenOf(iso, 'en', { today: 'today', tomorrow: 'tomorrow' }),
   adsetsCount: (count) => `${count} ad ${count === 1 ? 'set' : 'sets'}`,
   see: 'See',
   hide: 'Hide',
