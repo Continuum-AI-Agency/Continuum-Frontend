@@ -11,7 +11,19 @@ import { createChunks, stringToBase64URL } from '@supabase/ssr';
 const SECRET = 'live-flows-e2e-not-a-secret';
 const TEN_YEARS_S = 10 * 365 * 24 * 3600;
 
-export type MockUser = { id: string; email: string; uiLocale: 'es' | 'en' };
+export type MockUser = {
+  id: string;
+  email: string;
+  uiLocale: 'es' | 'en';
+  /** Continuum staff (auth app_metadata.is_admin). */
+  staff?: boolean;
+};
+
+const appMetadataOf = (user: MockUser) => ({
+  provider: 'email',
+  providers: ['email'],
+  ...(user.staff ? { is_admin: true } : {}),
+});
 
 const b64url = (value: string | Buffer) => Buffer.from(value).toString('base64url');
 
@@ -29,7 +41,7 @@ export function accessTokenFor(user: MockUser, nowMs = Date.now()): string {
       role: 'authenticated',
       aal: 'aal1',
       session_id: `${user.id.slice(0, 24)}5e55`,
-      app_metadata: { provider: 'email', providers: ['email'] },
+      app_metadata: appMetadataOf(user),
       user_metadata: { ui_locale: user.uiLocale },
     }),
   );
@@ -45,7 +57,7 @@ export function authUserOf(user: MockUser) {
     role: 'authenticated',
     email: user.email,
     email_confirmed_at: '2026-01-01T00:00:00.000Z',
-    app_metadata: { provider: 'email', providers: ['email'] },
+    app_metadata: appMetadataOf(user),
     user_metadata: { ui_locale: user.uiLocale },
     identities: [],
     created_at: '2026-01-01T00:00:00.000Z',
