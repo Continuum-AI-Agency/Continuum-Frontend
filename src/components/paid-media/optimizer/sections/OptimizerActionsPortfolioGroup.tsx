@@ -1898,10 +1898,6 @@ export function recRowLine(
 
 const SINCE_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 
-const STALE_HINT =
-  'The scheduler keeps claiming this portfolio, but no cycle has landed on it in at least two intervals.';
-const ROSTER_HINT = 'These enrolled ad sets are no longer on Meta, so no cycle can score them.';
-
 /** The staleness of the queue, said quietly on the as-of line: a coloured dot and the words. */
 function QueueStaleness({ portfolio }: { portfolio: PortfolioListItem }) {
   const uiLocale = useLocale();

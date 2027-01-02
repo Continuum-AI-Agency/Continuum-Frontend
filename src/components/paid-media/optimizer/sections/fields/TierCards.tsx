@@ -15,21 +15,6 @@ import { applyModePill } from '../../reportModel';
 
 export const APPLY_MODES: ApplyMode[] = ['observe', 'recommend', 'autopilot'];
 
-export const TIER_COPY: Record<ApplyMode, { title: string; body: string }> = {
-  observe: {
-    title: 'Watch',
-    body: 'Scores every cycle and shows what it would do. Never touches Meta.',
-  },
-  recommend: {
-    title: 'Recommend',
-    body: 'Proposes each budget move. You approve; one click applies them.',
-  },
-  autopilot: {
-    title: 'Autopilot',
-    body: 'Applies budget moves inside your guardrails and approves the actions you tick. Anything it creates is born paused.',
-  },
-};
-
 type TierCardsProps = {
   value: ApplyMode;
   /** Highlights the Autopilot card while its guardrails are being set up. */

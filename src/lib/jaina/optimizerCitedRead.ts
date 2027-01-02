@@ -20,6 +20,7 @@
 
 import { type AccountCandidate, accountCandidateSchema } from '@continuum/contracts';
 import { useQuery } from '@tanstack/react-query';
+import { useLocale } from 'next-intl';
 import { z } from 'zod';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
@@ -80,17 +81,24 @@ const NOTHING_RESOLVES: CitedReadResolution = {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
- * '2026-09-20' → '20 Sep'. The footer wants a day, not a timestamp.
+ * '2026-09-20' → '20 Sep' ('20 sept' on a Spanish screen). The footer wants a day, not a timestamp.
  *
- * Built rather than localised: the row's `utc_day` is a calendar day the worker chose, and
- * `toLocaleDateString` would re-interpret it per reader — two people quoting the same read
- * seeing different days is a provenance line that has stopped being provenance.
+ * Pinned to UTC rather than the reader's zone: the row's `utc_day` is a calendar day the worker
+ * chose, and `toLocaleDateString` in the reader's zone would re-interpret it per reader — two
+ * people quoting the same read seeing different days is a provenance line that has stopped being
+ * provenance. Only the month's spelling follows the screen's language.
  */
-function shortDay(utcDay: string | null): string | null {
+function shortDay(utcDay: string | null, locale = 'en'): string | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(utcDay ?? '');
   if (!match) return null;
   const month = MONTHS[Number(match[2]) - 1];
-  return month ? `${Number(match[3])} ${month}` : null;
+  if (!month) return null;
+  if (locale === 'en') return `${Number(match[3])} ${month}`;
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
 }
 
 /**
@@ -105,6 +113,7 @@ export function resolutionFrom(
   read: CitedRead | null,
   readId: string | null,
   status: CitedReadResolution['status'] = 'ready',
+  locale = 'en',
 ): CitedReadResolution {
   if (status !== 'ready') return { ...NOTHING_RESOLVES, status };
   if (!read || !readId || read.id !== readId || !read.read) return NOTHING_RESOLVES;
@@ -120,7 +129,7 @@ export function resolutionFrom(
     // here really is gone from the read it was cited from.
     servingCitedRead: true,
     status: 'ready',
-    readDate: shortDay(read.utc_day),
+    readDate: shortDay(read.utc_day, locale),
     currency: read.read.currency,
   };
 }
@@ -184,6 +193,7 @@ export function useCitedOptimizerRead(
   scope: { brandId: string; adAccountId: string | null } | null,
   readId: string | null,
 ): CitedReadResolution {
+  const locale = useLocale();
   const brandId = scope?.brandId ?? '';
   const adAccountId = scope?.adAccountId ?? null;
 
@@ -208,5 +218,5 @@ export function useCitedOptimizerRead(
       : isPending
         ? 'loading'
         : 'ready';
-  return resolutionFrom(data ?? null, readId, status);
+  return resolutionFrom(data ?? null, readId, status, locale);
 }

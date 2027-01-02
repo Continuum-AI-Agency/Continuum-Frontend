@@ -267,11 +267,11 @@ function CycleActionPins({ points }: { points: CpaHeroPoint[] }) {
 
 /** Per-kind glyph + accent. The pin and the tooltip row use the SAME pair, so a mark on the
  *  axis and its line in the card are recognizably the same event. */
-const EVENT_STYLE: Record<string, { Icon: IconComponent; color: string; label: string }> = {
-  cycle: { Icon: Zap, color: 'var(--chart-4)', label: 'Cycle' },
-  applied: { Icon: Wallet, color: 'var(--success)', label: 'Applied' },
-  status: { Icon: Pause, color: 'var(--warning)', label: 'Status' },
-  config: { Icon: Settings, color: 'var(--chart-3)', label: 'Setting' },
+const EVENT_STYLE: Record<string, { Icon: IconComponent; color: string }> = {
+  cycle: { Icon: Zap, color: 'var(--chart-4)' },
+  applied: { Icon: Wallet, color: 'var(--success)' },
+  status: { Icon: Pause, color: 'var(--warning)' },
+  config: { Icon: Settings, color: 'var(--chart-3)' },
 };
 
 function eventStyle(kind: string) {
@@ -423,11 +423,11 @@ function HeroLegend({
         </span>
       ) : null}
       {(['cycle', 'applied', 'status', 'config'] as const).map((kind) => {
-        const { color, label } = eventStyle(kind);
+        const { color } = eventStyle(kind);
         return (
           <span className="inline-flex items-center gap-1.5" key={kind}>
             <span className="size-2 rounded-full border" style={{ borderColor: color }} />
-            {label}
+            {uiText('cpaTimelineEventKind', { kind })}
           </span>
         );
       })}

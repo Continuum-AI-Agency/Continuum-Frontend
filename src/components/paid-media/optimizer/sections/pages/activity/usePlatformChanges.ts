@@ -6,6 +6,7 @@
 // Continuum writes through it, and those writes are already listed with their undo. Meta keeps no
 // change history this app reads, so a Meta account adds nothing here.
 
+import { useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { changeHistoryWindow, changeLine } from '../../google/campaignExplorerModel';
 import { useGoogleChangeHistory } from '../../google/googleReads';
@@ -31,6 +32,8 @@ export function usePlatformChanges({
   account: ChartAccount | null;
   days: readonly ActivityDay[];
 }): PlatformChangesRead {
+  const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const range = useMemo(() => changeHistoryWindow(), []);
   const history = useGoogleChangeHistory({
     brandId,
@@ -43,9 +46,9 @@ export function usePlatformChanges({
     return history.data.changes.flatMap((change): PlatformChange[] => {
       const day = dayKeyOf(change.at);
       if (change.clientType === CONTINUUM_CHANNEL || !day || !inWindow.has(day)) return [];
-      return [changeLine(change)];
+      return [changeLine(change, uiText, uiLocale)];
     });
-  }, [history.data, days]);
+  }, [history.data, days, uiText, uiLocale]);
   return {
     changes,
     failed: history.isError,

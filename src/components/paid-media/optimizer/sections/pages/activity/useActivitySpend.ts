@@ -8,6 +8,7 @@
 
 import type { AdAccount, PaidAccountOverview, PortfolioListItem } from '@continuum/contracts';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { bareAccountId } from '@/lib/paid-media/accountId';
 import { fetchPaidAccountOverview } from '@/lib/paid-media/paid-overview.client';
@@ -93,6 +94,7 @@ export function useActivitySpend({
   account: ChartAccount | null;
   days: readonly ActivityDay[];
 }): SpendState {
+  const uiText = useTranslations('scale');
   const complete = days.filter((day) => day.complete);
   const since = complete[0]?.key ?? null;
   const until = complete.at(-1)?.key ?? null;
@@ -131,7 +133,7 @@ export function useActivitySpend({
     return {
       status: 'error',
       message:
-        query.error instanceof Error ? query.error.message : 'The ad platform did not answer.',
+        query.error instanceof Error ? query.error.message : uiText('activityPlatformNoAnswer'),
       retry: () => void query.refetch(),
     };
   }

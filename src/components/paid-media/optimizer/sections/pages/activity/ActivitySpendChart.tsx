@@ -152,6 +152,7 @@ function MarkerLabel({
   dayKey: string;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const x = columnX(marker.column, columns);
   const align = x < 28 ? 'start' : x > 72 ? 'end' : 'center';
   return (
@@ -169,7 +170,7 @@ function MarkerLabel({
       }}
     >
       <span className="text-muted-foreground">
-        {dayKeyLabel(dayKey)} · {uiText('activitySourceLabel', { source: marker.source })}
+        {dayKeyLabel(dayKey, uiLocale)} · {uiText('activitySourceLabel', { source: marker.source })}
       </span>
       <span className="block text-foreground">{marker.label}</span>
     </div>
@@ -221,6 +222,7 @@ export function ActivitySpendChart({
   notes = [],
 }: ActivitySpendChartProps) {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const reduce = useReducedMotion();
   const columns = days.length;
   const complete = days.filter((day) => day.complete);
@@ -244,7 +246,7 @@ export function ActivitySpendChart({
             {uiText('spend_per_day_59b8da8')}
           </h3>
           <p className="text-muted-foreground text-xs">
-            {dayKeyLabel(firstDay)} – {dayKeyLabel(lastDay)}
+            {dayKeyLabel(firstDay, uiLocale)} – {dayKeyLabel(lastDay, uiLocale)}
             {account
               ? ` · ${PLATFORM_NAMES[account.platform]} · ${account.name?.trim() || account.id}`
               : null}
@@ -263,8 +265,8 @@ export function ActivitySpendChart({
       <div>
         <figure
           aria-label={uiText('activitySpendChartLabel', {
-            from: dayKeyLabel(firstDay),
-            to: dayKeyLabel(lastDay),
+            from: dayKeyLabel(firstDay, uiLocale),
+            to: dayKeyLabel(lastDay, uiLocale),
             count: markers.length,
           })}
           className="relative m-0"
@@ -325,7 +327,7 @@ export function ActivitySpendChart({
             return (
               <button
                 aria-label={uiText('activityMarkerLabel', {
-                  day: dayKeyLabel(day),
+                  day: dayKeyLabel(day, uiLocale),
                   source: uiText('activitySourceLabel', { source: marker.source }),
                   label: marker.label,
                 })}
@@ -399,7 +401,7 @@ export function ActivitySpendChart({
         </figure>
 
         <div className="mt-1 flex justify-between gap-2 font-mono text-muted-foreground text-xs tabular-nums">
-          <span>{dayKeyLabel(days[0]?.key ?? '')}</span>
+          <span>{dayKeyLabel(days[0]?.key ?? '', uiLocale)}</span>
           <span>{uiText('today_2b065c7')}</span>
         </div>
       </div>

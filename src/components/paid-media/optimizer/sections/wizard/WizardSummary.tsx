@@ -15,7 +15,6 @@ import { SetupAdvisor } from '../../advisor/SetupAdvisor';
 import { formatCpa, formatCurrency, humanize } from '../../format';
 import { applyModePill } from '../../reportModel';
 import * as typeScale from '../../typeScale';
-import { TIER_COPY } from '../fields/TierCards';
 import { PLATFORM_NAMES } from '../platforms/platformTabsModel';
 import {
   channelTypeSummary,
@@ -188,7 +187,8 @@ export function WizardSummary({
           : uiText('unpaced_246d20a')}
       </Row>
       <Row label={uiText('applies_moves_31a3b21')} pending={planPending}>
-        {applyModePill(draft.applyMode, optimizerText)?.label ?? TIER_COPY[draft.applyMode].title}
+        {applyModePill(draft.applyMode, optimizerText)?.label ??
+          uiText('wizardTierTitle', { mode: draft.applyMode })}
         {draft.applyMode === 'autopilot' && draft.maxChangePct
           ? uiText('template_553611db9e7c', { v0: draft.maxChangePct })
           : ''}
