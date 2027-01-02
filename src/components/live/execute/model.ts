@@ -19,9 +19,11 @@ import {
   type ExecutionCheck,
   type ExecutionMeasurement,
   type ExecutionStep,
+  executionSettledNoteOf,
   type HumanTaskParams,
   isPlannerFixStep,
 } from '@continuum/contracts';
+import type { ExecuteCopy, ExecuteLocale } from './copy';
 
 export type BoardColumn = 'pending' | 'scheduled' | 'running' | 'done';
 export const BOARD_COLUMNS: readonly BoardColumn[] = ['pending', 'scheduled', 'running', 'done'];
@@ -287,6 +289,36 @@ export function initialsOf(name: string | null | undefined): string {
     .map((word) => word[0] ?? '')
     .join('');
   return letters.toUpperCase() || '·';
+}
+
+/**
+ * A person as the board names them: first name and the initial of the last, "Ana Rodríguez" →
+ * "Ana R.". Null for an empty name or an address, which is never shown as a name.
+ */
+export function shortNameOf(name: string | null | undefined): string | null {
+  const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  const [first] = words;
+  if (!first || words.some((word) => word.includes('@'))) return null;
+  const last = words.length > 1 ? words[words.length - 1] : undefined;
+  const initial = last ? Array.from(last)[0]?.toLocaleUpperCase() : undefined;
+  return initial ? `${first} ${initial}.` : first;
+}
+
+/**
+ * Why a plan set aside left, in one line: «Venció…», «Reemplazada…» or «Ya no aplica…» when it left
+ * by itself; «Descartado por Ana R.» when a person discarded it and the server names them; today's
+ * «Este plan se descartó: no se aplica.» otherwise. Null for a plan still open.
+ */
+export function setAsideLineOf(
+  execution: Pick<Execution, 'approval'>,
+  locale: ExecuteLocale,
+  copy: Pick<ExecuteCopy, 'discardedBy' | 'error'>,
+): string | null {
+  if (!execution.approval.discardedAt) return null;
+  const settled = executionSettledNoteOf(execution, locale);
+  if (settled) return settled;
+  const who = shortNameOf(execution.approval.discardedByName);
+  return who ? copy.discardedBy(who) : copy.error.discarded;
 }
 
 /** A change between two figures, as a signed percentage (null when it cannot be told). */

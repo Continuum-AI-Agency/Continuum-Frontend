@@ -1,5 +1,7 @@
 // The words Ejecutar says (the owner-approved mockup, 2026-12-15), in the two languages Live ships
-// in. Titles, names, reasons and step summaries arrive from the Backend in the brand's language.
+// in. Titles, names, reasons and step summaries arrive from the Backend in the brand's language,
+// and so do these words (FA3 a, 2027-01-02): the tab, the plan detail and the chat card all speak
+// the brand's language, whoever reads them, as the canvas does.
 
 import {
   type ExecutionCheck,
@@ -10,6 +12,7 @@ import {
   liveNumberFormat,
 } from '@continuum/contracts';
 import { useLocale } from 'next-intl';
+import { useLiveCanvasLocale } from '../shell/LiveLocaleProvider';
 
 export type ExecuteLocale = 'es' | 'en';
 
@@ -181,6 +184,8 @@ const ES = {
     no_longer_applies: 'Ya no aplica',
     discarded: 'Descartado',
   },
+  /** A person's «Descartar», when the server names them: «Descartado por Ana R.». */
+  discardedBy: (name: string) => `Descartado por ${name}`,
   blocked: 'Bloqueada',
   stepStatus: {
     pending: 'Pendiente',
@@ -191,6 +196,8 @@ const ES = {
     skipped: 'Salteado',
     undone: 'Deshecho',
   } satisfies Record<ExecutionStepStatus, string>,
+  /** A step of a plan set aside that never ran: it reads so, never «Pendiente». */
+  stepNotApplied: 'No se aplicó',
   kind: {
     platform_change: 'Cambio en la plataforma',
     forge_render: 'Creativo · Forge',
@@ -468,6 +475,7 @@ const EN: ExecuteCopy = {
     no_longer_applies: 'No longer applies',
     discarded: 'Discarded',
   },
+  discardedBy: (name) => `Discarded by ${name}`,
   blocked: 'Blocked',
   stepStatus: {
     pending: 'Pending',
@@ -478,6 +486,7 @@ const EN: ExecuteCopy = {
     skipped: 'Skipped',
     undone: 'Undone',
   },
+  stepNotApplied: 'Not applied',
   kind: {
     platform_change: 'Platform change',
     forge_render: 'Creative · Forge',
@@ -600,9 +609,14 @@ export function executeCopyFor(locale: ExecuteLocale): ExecuteCopy {
 }
 
 export function useExecuteCopy(): ExecuteCopy {
-  return executeCopyFor(executeLocaleOf(useLocale()));
+  return executeCopyFor(useExecuteLocale());
 }
 
+/**
+ * Ejecutar's language: the brand's (Live's canvas language), whoever reads it; the page's outside
+ * Live. The tab sits in Live's chrome, which speaks the reader's language, so it asks for the
+ * brand's instead of taking the page's.
+ */
 export function useExecuteLocale(): ExecuteLocale {
-  return executeLocaleOf(useLocale());
+  return executeLocaleOf(useLiveCanvasLocale(executeLocaleOf(useLocale())));
 }

@@ -11,7 +11,6 @@ import {
   type ExecutionStep,
   executionHasRed,
   executionMoneyCurrency,
-  executionSettledNoteOf,
 } from '@continuum/contracts';
 import { useState } from 'react';
 import { Check, Play, RotateCcw, Undo2 } from '@/components/icons';
@@ -25,7 +24,7 @@ import {
 import { useExecution } from './api';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { dayMonth, dayTime, diffRowWords, metricValue } from './format';
-import { canUndo, checkNameKeyOf } from './model';
+import { canUndo, checkNameKeyOf, setAsideLineOf } from './model';
 import { CreditsChip, InternalChip, OriginChip, type Runner, StatusPill } from './parts';
 import { exButton, exStatus } from './styles';
 
@@ -37,31 +36,41 @@ const BOX =
 function StepRow({
   execution,
   step,
+  setAside,
   runner,
 }: {
   execution: Execution;
   step: ExecutionStep;
+  /** The plan was set aside (expired, replaced, no longer applies, discarded). */
+  setAside: boolean;
   runner: Runner;
 }) {
   const copy = useExecuteCopy();
   const locale = useExecuteLocale();
-  const writable = !execution.readOnly;
+  // A plan set aside offers nothing (the server refuses each with 409), its steps included.
+  const writable = !execution.readOnly && !setAside;
+  // A step of a plan set aside that had not run never will: «No se aplicó», not «Pendiente».
+  const notApplied = setAside && (step.status === 'pending' || step.status === 'waiting');
   return (
     <li className={BOX} data-testid="execute-step" data-step-status={step.status}>
       <div className="flex flex-wrap items-center gap-[6px]">
         <b className="min-w-0 flex-1 font-semibold">{step.title}</b>
         <span
           className={exStatus(
-            step.status === 'done'
-              ? 'hecho'
-              : step.status === 'failed'
-                ? 'bloq'
-                : step.status === 'running' || step.status === 'waiting'
-                  ? 'curso'
-                  : 'pend',
+            notApplied
+              ? 'aside'
+              : step.status === 'done'
+                ? 'hecho'
+                : step.status === 'failed'
+                  ? 'bloq'
+                  : step.status === 'running' || step.status === 'waiting'
+                    ? 'curso'
+                    : 'pend',
           )}
+          data-testid="execute-step-status"
+          data-step-pill={notApplied ? 'not_applied' : step.status}
         >
-          {copy.stepStatus[step.status]}
+          {notApplied ? copy.stepNotApplied : copy.stepStatus[step.status]}
         </span>
       </div>
       <span className="text-[11px] text-[var(--live-chrome-ink-muted)]">
@@ -204,9 +213,7 @@ export function ExecutionSheet({
   const noteReady = !red || note.trim().length >= 10;
   // Set aside (expired, replaced, no longer applies, discarded): it says why and offers no action,
   // since the server refuses each with 409.
-  const setAside = execution?.approval.discardedAt
-    ? (executionSettledNoteOf(execution, locale) ?? copy.error.discarded)
-    : null;
+  const setAside = execution ? setAsideLineOf(execution, locale, copy) : null;
   const now = Date.now();
   const measureDue =
     execution?.status === 'done' &&
@@ -300,7 +307,13 @@ export function ExecutionSheet({
                 <span className={H4}>{copy.steps}</span>
                 <ol className="m-0 grid list-none gap-[6px] p-0">
                   {execution.steps.map((step) => (
-                    <StepRow key={step.id} execution={execution} step={step} runner={runner} />
+                    <StepRow
+                      key={step.id}
+                      execution={execution}
+                      step={step}
+                      setAside={setAside !== null}
+                      runner={runner}
+                    />
                   ))}
                 </ol>
               </div>

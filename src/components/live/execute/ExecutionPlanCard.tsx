@@ -62,6 +62,7 @@ import { cardCopyFor, cardDateOf, cardTimeOf } from './cardCopy';
 import { executeCopyFor } from './copy';
 import { openExecute } from './events';
 import { diffRowWords } from './format';
+import { shortNameOf } from './model';
 import { InternalChip, OriginChip, useExecuteRunner } from './parts';
 import { isPortfolioPlan, PortfolioPlanCard } from './PortfolioPlanCard';
 import { EX_LINK, exButton, exStatus, type StatusTone } from './styles';
@@ -291,6 +292,8 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
       ? executionWaitNoteOf(execution, language, new Date())
       : null;
   const approver = execution.approval.approvedByName?.trim() || null;
+  // «Descartado por Ana R.»: a person's «Descartar», when the server names them.
+  const discarder = shortNameOf(execution.approval.discardedByName);
   // «(operador)» after the name, when the server sends the approver's role.
   const approverRole = execution.approval.approvedByRole ?? null;
 
@@ -589,7 +592,8 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
       ) : null}
       {state === 'discarded' ? (
         <p className={line} data-testid="execution-plan-discarded">
-          {executionSettledNoteOf(execution, language) ?? words.discarded}
+          {executionSettledNoteOf(execution, language) ??
+            (discarder ? words.discardedBy(discarder) : words.discarded)}
         </p>
       ) : null}
       {(state === 'task_open' || state === 'task_done') &&

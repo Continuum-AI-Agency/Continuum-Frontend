@@ -362,6 +362,12 @@ export const executionApprovalSchema = z.object({
   /** "Descartar": nobody runs it; the tab and the chat keep it as discarded. */
   discardedAt: z.string().nullable().optional(),
   discardedBy: uuid.nullable().optional(),
+  /**
+   * The display name of the person who discarded it («Descartado por Ana R.»), filled on a read
+   * from `discardedBy` as `approvedByName` is. Never an email. Null when the name is hidden (a
+   * hidden staff account) or unknown; absent for a plan set aside by itself. Never stored.
+   */
+  discardedByName: z.string().nullable().optional(),
   /** Set when nobody discarded it (expired, replaced, no longer applies); absent = a person did. */
   discardReason: executionDiscardReasonSchema.optional(),
 });
