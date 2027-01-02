@@ -7,11 +7,7 @@ import type {
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 import { AddSlackRoom } from '@/components/forge/AddSlackRoom';
-import {
-  NOT_CONNECTED_COPY,
-  NOT_INSTALLED_COPY,
-  ROLE_LABEL,
-} from '@/components/forge/slackRoomCopy';
+import { ROLE_LABEL } from '@/components/forge/slackRoomCopy';
 import { Plus } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -142,7 +138,9 @@ export function SlackDestinationPicker({
         // Posting uses the destination's own installation, so the brand's channels above stay
         // pickable; only adding one needs a connected, installed workspace.
         <p className="text-xs text-muted-foreground">
-          {slack.state === 'not_connected' ? NOT_CONNECTED_COPY : NOT_INSTALLED_COPY}{' '}
+          {slack.state === 'not_connected'
+            ? translateUi('slackWorkspaceNotConnected')
+            : translateUi('slackAppNotInstalled')}{' '}
           <Link
             href={SLACK_SETTINGS_PATH}
             className="font-medium text-primary underline-offset-4 hover:underline"

@@ -184,12 +184,49 @@ const LIBRARY_LABEL_KEYS: Readonly<Record<string, LibraryMessageKey>> = {
   'Forge renders': 'sourceForge',
   Forge: 'forge_8899ecd1',
   'Goal artifacts': 'sourceGoalArtifact',
+  // LIBRARY_FORMAT_GROUP_LABELS (contracts); 3D and HTML read the same in every language.
+  Video: 'video_d534be82',
+  Image: 'image_1aa4cb0b',
+  Document: 'document_d6bd8c0a',
+  Design: 'formatGroupDesign',
+  Archive: 'formatGroupArchive',
+  Other: 'formatGroupOther',
+};
+
+/** The viewer's language for chip labels: the library translator and the UI locale. */
+export type LibraryChipUi = {
+  translate: (key: LibraryMessageKey, values?: Record<string, string | number>) => string;
+  locale: string;
 };
 
 /** An option label in the viewer's language; a label with no catalog key stays as it is. */
 export function libraryLabel(label: string, translate: (key: LibraryMessageKey) => string): string {
   const key = LIBRARY_LABEL_KEYS[label];
   return key ? translate(key) : label;
+}
+
+/** A source badge ("Uploads", "Forge renders") in the viewer's language. */
+export function librarySourceLabel(
+  source: MediaSource,
+  translate: (key: LibraryMessageKey) => string,
+): string {
+  const label = SOURCE_LABEL[source];
+  return label ? libraryLabel(label, translate) : source;
+}
+
+const KIND_LABEL_KEYS: Readonly<Record<MediaKind, LibraryMessageKey>> = {
+  image: 'fieldKindImage',
+  video: 'fieldKindVideo',
+  audio: 'fieldKindAudio',
+  file: 'fieldKindFile',
+};
+
+/** One asset's kind (image, video, audio, project file) in the viewer's language. */
+export function libraryKindLabel(
+  kind: MediaKind,
+  translate: (key: LibraryMessageKey) => string,
+): string {
+  return translate(KIND_LABEL_KEYS[kind]);
 }
 
 const DESTINATION_TITLE_KEYS: Readonly<Record<string, LibraryMessageKey>> = {
@@ -279,13 +316,16 @@ const decimal = (value: number) => String(Math.round(value * 100) / 100);
 
 type NumericRangeKey = Exclude<keyof LibraryRangeFilters, 'createdAt' | 'updatedAt'>;
 
-const RANGE_UNITS: Readonly<Record<NumericRangeKey, (value: number) => string>> = {
+const RANGE_UNITS: Readonly<
+  Record<NumericRangeKey, (value: number, ui?: LibraryChipUi) => string>
+> = {
   durationMs: (value) => `${decimal(value / 1000)} s`,
   resolution: (value) => `${decimal(value)}p`,
   frameRate: (value) => `${decimal(value)} fps`,
   bitRate: (value) => `${decimal(value / 1e6)} Mb/s`,
   sizeBytes: (value) => `${decimal(value / 1e6)} MB`,
-  pageCount: (value) => `${decimal(value)} pages`,
+  pageCount: (value, ui) =>
+    ui ? ui.translate('filterChipPages', { value: decimal(value) }) : `${decimal(value)} pages`,
   audioSampleRate: (value) => `${decimal(value / 1000)} kHz`,
   audioChannels: (value) => `${decimal(value)} ch`,
   bitDepth: (value) => `${decimal(value)}-bit`,
@@ -298,12 +338,34 @@ function rangeText<V>(range: { min?: V; max?: V }, format: (value: V) => string)
   return range.min !== undefined ? `≥ ${format(range.min)}` : `≤ ${format(range.max as V)}`;
 }
 
-function dateRangeText(verb: string, range: LibraryDateRange): string {
+const DATE_RANGE_KEYS = {
+  Added: {
+    both: 'filterChipAddedRange',
+    from: 'filterChipAddedSince',
+    to: 'filterChipAddedThrough',
+  },
+  Updated: {
+    both: 'filterChipUpdatedRange',
+    from: 'filterChipUpdatedSince',
+    to: 'filterChipUpdatedThrough',
+  },
+} as const satisfies Record<string, Record<'both' | 'from' | 'to', LibraryMessageKey>>;
+
+function dateRangeText(
+  verb: keyof typeof DATE_RANGE_KEYS,
+  range: LibraryDateRange,
+  ui?: LibraryChipUi,
+): string {
   const day = (ms: number) =>
-    new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    new Date(ms).toLocaleDateString(ui?.locale ?? 'en-US', { month: 'short', day: 'numeric' });
   // `before` is exclusive, so the last day shown is the one before it.
   const from = range.after ? day(Date.parse(range.after)) : null;
   const to = range.before ? day(Date.parse(range.before) - 1) : null;
+  if (ui) {
+    const keys = DATE_RANGE_KEYS[verb];
+    if (from && to) return ui.translate(keys.both, { from, to });
+    return from ? ui.translate(keys.from, { from }) : ui.translate(keys.to, { to: to ?? '' });
+  }
   if (from && to) return `${verb} ${from} – ${to}`;
   return from ? `${verb} since ${from}` : `${verb} through ${to}`;
 }
@@ -320,10 +382,12 @@ function codecLabel(families: Record<string, { label: string }>, codec: string):
 export function structuredFilterChips(
   filters: StructuredLibraryFilters,
   fields: readonly CustomField[] = [],
+  ui?: LibraryChipUi,
 ): { id: string; label: string }[] {
   const chips: { id: string; label: string }[] = [];
+  const shown = (label: string) => (ui ? libraryLabel(label, ui.translate) : label);
   for (const family of filters.families ?? []) {
-    chips.push({ id: `families:${family}`, label: LIBRARY_FORMAT_GROUP_LABELS[family] });
+    chips.push({ id: `families:${family}`, label: shown(LIBRARY_FORMAT_GROUP_LABELS[family]) });
   }
   const ranges = filters.ranges ?? {};
   for (const key of Object.keys(RANGE_UNITS) as NumericRangeKey[]) {
@@ -333,13 +397,16 @@ export function structuredFilterChips(
       key === 'resolution' && range.max === undefined
         ? LIBRARY_RESOLUTION_PRESETS.find((option) => option.min === range.min)
         : undefined;
-    chips.push({ id: `ranges:${key}`, label: preset?.label ?? rangeText(range, RANGE_UNITS[key]) });
+    chips.push({
+      id: `ranges:${key}`,
+      label: preset?.label ?? rangeText(range, (value) => RANGE_UNITS[key](value, ui)),
+    });
   }
   if (ranges.createdAt) {
-    chips.push({ id: 'ranges:createdAt', label: dateRangeText('Added', ranges.createdAt) });
+    chips.push({ id: 'ranges:createdAt', label: dateRangeText('Added', ranges.createdAt, ui) });
   }
   if (ranges.updatedAt) {
-    chips.push({ id: 'ranges:updatedAt', label: dateRangeText('Updated', ranges.updatedAt) });
+    chips.push({ id: 'ranges:updatedAt', label: dateRangeText('Updated', ranges.updatedAt, ui) });
   }
   const technical = filters.technical ?? {};
   for (const codec of technical.videoCodecs ?? []) {
@@ -369,13 +436,21 @@ export function structuredFilterChips(
   if (technical.hasAlpha !== undefined) {
     chips.push({
       id: 'technical:hasAlpha',
-      label: technical.hasAlpha ? 'Transparency' : 'No transparency',
+      label: ui
+        ? ui.translate(technical.hasAlpha ? 'filterChipTransparency' : 'filterChipNoTransparency')
+        : technical.hasAlpha
+          ? 'Transparency'
+          : 'No transparency',
     });
   }
   if (technical.hasLocation !== undefined) {
     chips.push({
       id: 'technical:hasLocation',
-      label: technical.hasLocation ? 'Has location' : 'No location',
+      label: ui
+        ? ui.translate(technical.hasLocation ? 'filterChipHasLocation' : 'filterChipNoLocation')
+        : technical.hasLocation
+          ? 'Has location'
+          : 'No location',
     });
   }
   const ratingFieldId = libraryRatingField(fields)?.id;
@@ -385,7 +460,7 @@ export function structuredFilterChips(
         ? range.max === undefined
           ? `★ ${range.min}+`
           : `★ ${rangeText(range, String)}`
-        : `${fields.find((field) => field.id === range.fieldId)?.name ?? 'Field'} ${rangeText(range, String)}`;
+        : `${fields.find((field) => field.id === range.fieldId)?.name ?? (ui ? ui.translate('field_f45fc1df') : 'Field')} ${rangeText(range, String)}`;
     chips.push({ id: `fieldRanges:${range.fieldId}`, label });
   }
   return chips;

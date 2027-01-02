@@ -267,11 +267,11 @@ function NativeEditorBody({
     onDraftChange?.({
       dirty,
       busy: saving || uploading,
-      saveLabel: 'Save native variant',
+      saveLabel: translateUi('saveNativeVariant'),
       save,
       discard,
     });
-  }, [dirty, discard, onDraftChange, save, saving, uploading]);
+  }, [dirty, discard, onDraftChange, save, saving, uploading, translateUi]);
   useEffect(() => () => onDraftChange?.(null), [onDraftChange]);
 
   const blocked = view.capabilities.filter(
@@ -338,7 +338,12 @@ function NativeEditorBody({
                       </FieldLabel>
                       <Select value={field.value} onValueChange={field.onChange}>
                         <SelectTrigger id="native-save-target">
-                          <SelectValue items={{ new: 'New variant', current: 'Current variant' }} />
+                          <SelectValue
+                            items={{
+                              new: translateUi('new_variant_a5ad40f9'),
+                              current: translateUi('current_variant_e3460250'),
+                            }}
+                          />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectGroup>

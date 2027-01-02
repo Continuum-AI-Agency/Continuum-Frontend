@@ -25,7 +25,7 @@ function BurnInTypeBadge() {
   if (isLoading) return null;
   const faces = resolveHeadlineFaces(inputs);
   return (
-    <NodeBadge title={describeHeadlineFaces(faces)} data-type-source={faces.source}>
+    <NodeBadge title={describeHeadlineFaces(faces, translateUi)} data-type-source={faces.source}>
       {faces.family}
       {faces.source === 'fallback' ? translateUi('no_brand_face_bc9b6712') : ''}
     </NodeBadge>

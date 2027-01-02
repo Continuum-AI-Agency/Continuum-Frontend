@@ -25,14 +25,38 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { toast } from '@/components/ui/toast-imperative';
-import { runImageReformat } from '@/lib/library/reformatImage';
+import {
+  REFORMAT_CLIENT_CODES,
+  ReformatRequestError,
+  runImageReformat,
+} from '@/lib/library/reformatImage';
 
-const LABELS: Record<ImageReformatPreset, string> = {
-  square: 'Square',
-  portrait: 'Portrait',
-  vertical: 'Vertical',
-  landscape: 'Landscape',
-};
+const LABEL_KEYS = {
+  square: 'square_c11092bc',
+  portrait: 'reformatPresetPortrait',
+  vertical: 'reformatPresetVertical',
+  landscape: 'landscape_e658d3ae',
+} as const satisfies Record<ImageReformatPreset, string>;
+
+/** The refusals this browser composed itself, in the UI language; a server sentence stays. */
+function reformatClientErrorText(
+  error: unknown,
+  translateUi: ReturnType<typeof useUiTranslations<'library'>>,
+): string | null {
+  if (!(error instanceof ReformatRequestError)) return null;
+  switch (error.code) {
+    case REFORMAT_CLIENT_CODES.requestRefused:
+      if (error.status === 401) return translateUi('reformatSignInAgain');
+      if (error.status === 403) return translateUi('reformatNoAccess');
+      return translateUi('reformatRequestFailed', { status: String(error.status ?? '') });
+    case REFORMAT_CLIENT_CODES.streamNotStarted:
+      return translateUi('reformatStreamNotStarted');
+    case REFORMAT_CLIENT_CODES.noImage:
+      return translateUi('reformatNoImage');
+    default:
+      return null;
+  }
+}
 
 type ReformatSourceAsset = Pick<MediaAsset, 'id' | 'kind'> & Partial<Pick<MediaAsset, 'signedUrl'>>;
 
@@ -67,7 +91,7 @@ export function useQuickReformat({
       outputMode: TransformOutputMode = 'derivative',
     ) => {
       if (unavailable || running || !asset || !brandId) return;
-      const label = `${LABELS[preset]} · ${IMAGE_REFORMAT_ASPECT_RATIOS[preset]}`;
+      const label = `${translateUi(LABEL_KEYS[preset])} · ${IMAGE_REFORMAT_ASPECT_RATIOS[preset]}`;
       setRunning(`${mode}:${preset}`);
       try {
         const result = await runImageReformat({
@@ -89,9 +113,10 @@ export function useQuickReformat({
         );
       } catch (error) {
         toast.error(
-          error instanceof Error
-            ? error.message
-            : translateUi('could_not_create_value0_67dabdaf', { value0: String(label) }),
+          reformatClientErrorText(error, translateUi) ??
+            (error instanceof Error
+              ? error.message
+              : translateUi('could_not_create_value0_67dabdaf', { value0: String(label) })),
         );
       } finally {
         setRunning(null);
@@ -141,7 +166,7 @@ export function QuickReformatMenu({
           <DropdownMenuSubContent className="w-52">
             {IMAGE_REFORMAT_PRESETS.map((preset) => (
               <DropdownMenuItem key={preset} onSelect={() => void reformat('crop', preset)}>
-                <span>{LABELS[preset]}</span>
+                <span>{translateUi(LABEL_KEYS[preset])}</span>
                 <span className="ml-auto font-mono text-xs text-muted-foreground">
                   {IMAGE_REFORMAT_ASPECT_RATIOS[preset]}
                 </span>
@@ -156,7 +181,7 @@ export function QuickReformatMenu({
           <DropdownMenuSubContent className="w-52">
             {IMAGE_REFORMAT_PRESETS.map((preset) => (
               <DropdownMenuItem key={preset} onSelect={() => void reformat('smart_expand', preset)}>
-                <span>{LABELS[preset]}</span>
+                <span>{translateUi(LABEL_KEYS[preset])}</span>
                 <span className="ml-auto font-mono text-xs text-muted-foreground">
                   {IMAGE_REFORMAT_ASPECT_RATIOS[preset]}
                 </span>
@@ -175,7 +200,7 @@ export function QuickReformatMenu({
                 key={preset}
                 onSelect={() => void reformat('crop', preset, 'new_version')}
               >
-                <span>{LABELS[preset]}</span>
+                <span>{translateUi(LABEL_KEYS[preset])}</span>
                 <span className="ml-auto font-mono text-xs text-muted-foreground">
                   {IMAGE_REFORMAT_ASPECT_RATIOS[preset]}
                 </span>

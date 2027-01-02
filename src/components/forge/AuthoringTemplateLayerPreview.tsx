@@ -671,7 +671,12 @@ export function TemplateLayerPreview({
       group.dataset.authoredNodeId = node.nodeId;
       group.setAttribute('role', 'button');
       group.setAttribute('tabindex', '0');
-      group.setAttribute('aria-label', `Select ${node.name ?? node.textContent ?? 'layer'}`);
+      group.setAttribute(
+        'aria-label',
+        translateUi('selectLayerNamed', {
+          name: node.name ?? node.textContent ?? translateUi('layerFallbackName'),
+        }),
+      );
       if (!node.visible) group.setAttribute('display', 'none');
       group.setAttribute('opacity', String((node.opacity ?? 100) / 100));
       if (node.kind === 'artwork' && node.artworkAssetRef && node.size && node.position) {
@@ -691,7 +696,7 @@ export function TemplateLayerPreview({
         const url = artworkPreviewUrls[templateArtworkPreviewKey(node.artworkAssetRef)];
         if (url) image.setAttribute('href', url);
         else {
-          image.setAttribute('aria-label', 'Pinned image preview unavailable');
+          image.setAttribute('aria-label', translateUi('pinnedImagePreviewUnavailable'));
           image.setAttribute('opacity', '0.35');
         }
         group.append(image);
@@ -884,6 +889,7 @@ export function TemplateLayerPreview({
     layers,
     markup,
     removedSourceNodeIds,
+    translateUi,
   ]);
 
   useLayoutEffect(() => {
@@ -908,10 +914,7 @@ export function TemplateLayerPreview({
       for (const mask of node.masks) {
         const outline = document.createElementNS(ns, mask.shape === 'ellipse' ? 'ellipse' : 'rect');
         outline.dataset.authoringMaskBoundary = mask.draftMaskId;
-        outline.setAttribute(
-          'aria-label',
-          `${mask.name} boundary; source pixels are not clipped in preview`,
-        );
+        outline.setAttribute('aria-label', translateUi('maskBoundaryLabel', { name: mask.name }));
         outline.setAttribute('fill', 'none');
         outline.setAttribute('stroke', 'var(--warning)');
         outline.setAttribute('stroke-width', '2');
@@ -932,7 +935,7 @@ export function TemplateLayerPreview({
       }
       svg.append(group);
     }
-  }, [authoredNodes, authoredNodeIds, compId, sourceChecksum, markup]);
+  }, [authoredNodes, authoredNodeIds, compId, sourceChecksum, markup, translateUi]);
 
   useLayoutEffect(() => {
     const svg = preview.current?.root;

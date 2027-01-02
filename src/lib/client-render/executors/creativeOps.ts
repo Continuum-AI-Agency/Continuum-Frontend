@@ -23,7 +23,11 @@ export const executeCreativeOpsClientRender: ClientRenderExecutor = async (conte
   const { brandId } = context.job;
   const recipe = spec.recipe;
 
-  await context.update({ state: 'rendering', progress: 0, phase: 'Preparing' });
+  await context.update({
+    state: 'rendering',
+    progress: 0,
+    phase: context.text('renderPhasePreparing'),
+  });
 
   // Only `image.text` reads the brand, and it reads it PER RUN rather than from a
   // cache: a brand re-ingested this morning must not set type in the face it had
@@ -45,7 +49,11 @@ export const executeCreativeOpsClientRender: ClientRenderExecutor = async (conte
   });
   if (context.signal.aborted) throw new DOMException('Render stopped.', 'AbortError');
 
-  await context.update({ state: 'saving', progress: 1, phase: 'Saving to Library' });
+  await context.update({
+    state: 'saving',
+    progress: 1,
+    phase: context.text('renderPhaseSavingToLibrary'),
+  });
 
   const items = output.type === 'collection' ? output.items : [output];
   const sourceAssetIds = creativeOpsSourceAssetIds(recipe);
@@ -76,10 +84,7 @@ export const executeCreativeOpsClientRender: ClientRenderExecutor = async (conte
   return {
     resultAssetIds,
     title: context.job.title,
-    description:
-      resultAssetIds.length === 1
-        ? 'The edit is saved to Library.'
-        : `${resultAssetIds.length} results saved to Library.`,
+    description: context.text('renderDoneCreativeOps', { count: resultAssetIds.length }),
   };
 };
 

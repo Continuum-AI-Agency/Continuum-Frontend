@@ -13,9 +13,9 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export const HTML_BUNDLE_PRESETS = {
-  desktop: { label: 'Desktop', width: 1440, height: 900, Icon: Monitor },
-  tablet: { label: 'Tablet', width: 820, height: 1180, Icon: Tablet },
-  mobile: { label: 'Mobile', width: 390, height: 844, Icon: Smartphone },
+  desktop: { labelKey: 'htmlPreviewDesktop', width: 1440, height: 900, Icon: Monitor },
+  tablet: { labelKey: 'htmlPreviewTablet', width: 820, height: 1180, Icon: Tablet },
+  mobile: { labelKey: 'htmlPreviewMobile', width: 390, height: 844, Icon: Smartphone },
 } as const;
 export type HtmlBundlePreset = keyof typeof HTML_BUNDLE_PRESETS;
 
@@ -60,7 +60,7 @@ export function HtmlBundleViewer({ entryUrl, label, onReload }: Props) {
       <div className="flex shrink-0 items-center justify-center gap-1 p-2">
         <div className="flex items-center gap-1 rounded-full border border-border bg-background/90 p-1 shadow-sm">
           {(Object.keys(HTML_BUNDLE_PRESETS) as HtmlBundlePreset[]).map((key) => {
-            const { label: presetLabel, Icon } = HTML_BUNDLE_PRESETS[key];
+            const { labelKey, Icon } = HTML_BUNDLE_PRESETS[key];
             return (
               <Button
                 key={key}
@@ -72,7 +72,7 @@ export function HtmlBundleViewer({ entryUrl, label, onReload }: Props) {
                 onClick={() => setPreset(key)}
               >
                 <Icon className="size-4" />
-                {presetLabel}
+                {translateUi(labelKey)}
               </Button>
             );
           })}

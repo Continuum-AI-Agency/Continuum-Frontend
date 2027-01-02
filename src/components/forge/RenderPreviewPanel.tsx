@@ -11,7 +11,6 @@ import {
   type ForgeRenderPreview,
   isMotion,
   isWebTemplateKey,
-  motionLabel,
   paintLive,
   readableLayerName,
 } from '@continuum/contracts';
@@ -35,6 +34,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { formatDecimal } from '@/lib/format/decimal';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
+import { forgeMotionLabel } from './forgePresentation';
 import {
   LiveImage,
   liveKitQuery,
@@ -791,7 +791,7 @@ function TemplatePreviewPanel({
     );
   }
 
-  const motion = motionLabel(contract.template.motion);
+  const motion = forgeMotionLabel(contract.template.motion, translateUi);
   const pending = composed.isFetching || settled !== live;
 
   /** The row as the server composed it — only ever for the picked format. */

@@ -33,14 +33,22 @@ const VISIBLE_STATES = new Set<ClientRenderJob['state']>([
   'failed',
 ]);
 
-const KIND_LABEL: Record<ClientRenderJob['kind'], string> = {
-  hyperframes_agent: 'HyperFrames',
-  organic_hyperframe: 'Organic HyperFrame',
-  planner_reel: 'Planner reel',
-  mcp_clip_batch: 'UGC clip batch',
-  timeline_editor: 'Video Editor master',
-  creative_ops: 'Creative edit',
-};
+const KIND_LABEL_KEYS = {
+  hyperframes_agent: 'sourceHyperframe',
+  organic_hyperframe: 'renderKindOrganicHyperframe',
+  planner_reel: 'renderKindPlannerReel',
+  mcp_clip_batch: 'renderKindUgcClipBatch',
+  timeline_editor: 'renderKindVideoEditorMaster',
+  creative_ops: 'renderKindCreativeEdit',
+} as const satisfies Record<ClientRenderJob['kind'], string>;
+
+const STATE_LABEL_KEYS = {
+  ready: 'waiting_for_an_operator_55735fa7',
+  claimed: 'renderStateClaimed',
+  rendering: 'renderStateRendering',
+  saving: 'saving_23e39291',
+  failed: 'renderStateFailed',
+} as const;
 
 export function LibraryRenderQueue() {
   const translateUi = useUiTranslations('library');
@@ -116,7 +124,7 @@ export function LibraryRenderQueue() {
                     <Film className="size-8 text-muted-foreground/45" />
                   )}
                   <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-0.5 text-2xs font-medium shadow-sm">
-                    {KIND_LABEL[job.kind]}
+                    {translateUi(KIND_LABEL_KEYS[job.kind])}
                   </span>
                 </div>
 
@@ -124,11 +132,12 @@ export function LibraryRenderQueue() {
                   <div>
                     <h3 className="truncate text-sm font-semibold">{job.title}</h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {job.inputs.length} {translateUi('durable_input_4de54763')}
-                      {job.inputs.length === 1 ? '' : 's'} ·{' '}
+                      {translateUi('renderQueueInputs', { count: job.inputs.length })} ·{' '}
                       {job.phase ??
-                        (job.state === 'ready'
-                          ? translateUi('waiting_for_an_operator_55735fa7')
+                        (job.state in STATE_LABEL_KEYS
+                          ? translateUi(
+                              STATE_LABEL_KEYS[job.state as keyof typeof STATE_LABEL_KEYS],
+                            )
                           : job.state)}
                     </p>
                   </div>

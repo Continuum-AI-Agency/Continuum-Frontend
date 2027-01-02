@@ -19,19 +19,8 @@ import { publishingApi } from './publishingApi';
 const STATUS_FILTERS = ['draft', 'placeholder', 'approved', 'scheduled'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
 
-const RANGE_FILTERS = [
-  { value: 'any', label: 'Any date' },
-  { value: 'week', label: 'Next 7 days' },
-  { value: 'month', label: 'Next 30 days' },
-  { value: 'past', label: 'Past' },
-] as const;
-type RangeFilter = (typeof RANGE_FILTERS)[number]['value'];
-
-const FORMAT_LABELS: Record<CanvasPublishingFormat, string> = {
-  image: 'Post',
-  carousel: 'Carousel',
-  video: 'Reel',
-};
+const RANGE_FILTERS = ['any', 'week', 'month', 'past'] as const;
+type RangeFilter = (typeof RANGE_FILTERS)[number];
 
 const PAGE_SIZE = 12;
 
@@ -157,7 +146,7 @@ export function PlannerDraftBrowser({
             )}
             onClick={() => toggleStatus(status)}
           >
-            {status}
+            {translateUi('plannerDraftStatus', { status })}
           </button>
         ))}
         <select
@@ -167,8 +156,8 @@ export function PlannerDraftBrowser({
           aria-label={translateUi('scheduled_window_7c82ecfe')}
         >
           {RANGE_FILTERS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
+            <option key={option} value={option}>
+              {translateUi('plannerDraftRange', { range: option })}
             </option>
           ))}
         </select>
@@ -278,7 +267,8 @@ function DraftRow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-xs font-medium">{target.title}</span>
           <span className="block truncate text-2xs text-muted-foreground">
-            {target.platform} · {FORMAT_LABELS[target.format]} · {target.status} · {dateLabel}
+            {target.platform} · {translateUi('plannerDraftFormat', { format: target.format })} ·{' '}
+            {translateUi('plannerDraftStatus', { status: target.status })} · {dateLabel}
           </span>
           {target.captionPreview ? (
             <span className="mt-0.5 block truncate text-2xs text-muted-foreground/80">
@@ -314,7 +304,8 @@ function DraftRow({
           onClick={onSwitchFormat}
         >
           {' '}
-          {translateUi('needs_5f9bbdd1')} {FORMAT_LABELS[target.format]}
+          {translateUi('needs_5f9bbdd1')}{' '}
+          {translateUi('plannerDraftFormat', { format: target.format })}
         </button>
       )}
     </div>
