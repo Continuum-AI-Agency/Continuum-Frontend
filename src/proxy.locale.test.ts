@@ -71,6 +71,16 @@ describe('proxy: one language source', () => {
     expect(setCookie(response, 'LIVE_LOCALE')?.maxAge).toBe(0);
   });
 
+  it('clears the old Live cookie with a past expiry date too, so a re-sent header still clears it', async () => {
+    // The dev server sends a proxy's cookies a second time, without Max-Age. With only Max-Age=0
+    // that second header put an empty LIVE_LOCALE back for the browser session, and every later
+    // page cleared it again.
+    claims = { sub: SIGNED_IN, user_metadata: {} };
+    const response = await proxy(request('/dashboard', { NEXT_LOCALE: 'en', LIVE_LOCALE: 'es' }));
+    const line = response.headers.getSetCookie().find((entry) => entry.startsWith('LIVE_LOCALE='));
+    expect(line).toMatch(/expires=Thu, 01 Jan 1970 00:00:00 GMT/i);
+  });
+
   it('does not touch the old Live cookie when there is none', async () => {
     claims = { sub: SIGNED_IN, user_metadata: { ui_locale: 'es' } };
     const response = await proxy(request('/dashboard', { NEXT_LOCALE: 'es' }));

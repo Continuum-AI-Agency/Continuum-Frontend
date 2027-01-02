@@ -105,11 +105,15 @@ export async function proxy(request: NextRequest) {
     maxAge: 31_536_000,
     secure: process.env.NODE_ENV === 'production',
   });
+  // The past date goes with Max-Age=0: the dev server sends a proxy's cookies a second time, without
+  // Max-Age, and that header alone put an empty cookie back for the session, cleared again on
+  // every page.
   if (liveCookie !== undefined)
     response.cookies.set(liveLocaleCookieName, '', {
       path: '/',
       sameSite: 'lax',
       maxAge: 0,
+      expires: new Date(0),
       secure: process.env.NODE_ENV === 'production',
     });
   return response;
