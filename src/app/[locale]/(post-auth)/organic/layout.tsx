@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { FeatureMessages } from '@/i18n/FeatureMessages';
 
-export const metadata: Metadata = {
-  title: 'Organic | Continuum AI',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const uiText = await getTranslations('organic');
+  return { title: uiText('organicMetadataTitle') };
+}
 
 export default function OrganicLayout({ children }: { children: ReactNode }) {
   return (

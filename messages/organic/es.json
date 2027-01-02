@@ -1,4 +1,6 @@
 {
+  "organicMetadataTitle": "Orgánico | Continuum AI",
+  "organicCanvasMetadataTitle": "Canvas | Orgánico | Continuum AI",
   "monitorPostDecline": "Del {from} al {to}, la mediana de interacciones al tercer día de {posts} publicaciones bajó a {current}, frente a {previous} en {prior} publicaciones de la semana anterior.",
   "monitorWatchOutdated": "Ofertas vencidas",
   "monitorExpiredTitle": "Revisa la oferta de «{name}»",
