@@ -1,9 +1,8 @@
 import { expect, mock, test } from 'bun:test';
 import { useQueryClient } from '@tanstack/react-query';
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-
+import type React from 'react';
 import { useToast } from '@/components/ui/ToastProvider';
+import { renderToStaticMarkup } from '@/i18n/__tests__/render';
 
 // FeatureMessages is an async server component that loads the route's catalogs; a static
 // render cannot await it, and these tests are about the client providers inside it.

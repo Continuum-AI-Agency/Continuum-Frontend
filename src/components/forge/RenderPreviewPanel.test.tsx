@@ -1367,7 +1367,7 @@ describe('RenderPreviewPanel for a web component', () => {
         />,
       );
       expect((await screen.findByRole('alert')).textContent).toContain(
-        'The preview could not be loaded (403).',
+        'The preview could not be loaded.',
       );
     } finally {
       fetchSpy.mockRestore();

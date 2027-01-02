@@ -6,6 +6,7 @@ import {
   createDashboardWelcomeToastOptions,
   DASHBOARD_WELCOME_TOAST_DURATION_MS,
   shouldShowDashboardWelcomeToast,
+  WELCOME_TOAST_MIN_VIEWPORT_PX,
 } from '@/lib/ui/dashboardWelcomeToast';
 
 const t = createTranslator({ locale: 'en', messages: englishMessages, namespace: 'common' });
@@ -31,7 +32,14 @@ test('Dashboard welcome toast options fall back to User', () => {
 });
 
 test('Dashboard welcome toast only shows on /dashboard', () => {
-  expect(shouldShowDashboardWelcomeToast('/dashboard')).toBe(true);
-  expect(shouldShowDashboardWelcomeToast('/dashboard/brands')).toBe(false);
-  expect(shouldShowDashboardWelcomeToast(null)).toBe(false);
+  expect(shouldShowDashboardWelcomeToast('/dashboard', 1280)).toBe(true);
+  expect(shouldShowDashboardWelcomeToast('/dashboard/brands', 1280)).toBe(false);
+  expect(shouldShowDashboardWelcomeToast(null, 1280)).toBe(false);
+});
+
+test('Dashboard welcome toast stays off a screen too narrow for it', () => {
+  expect(shouldShowDashboardWelcomeToast('/dashboard', WELCOME_TOAST_MIN_VIEWPORT_PX)).toBe(true);
+  expect(shouldShowDashboardWelcomeToast('/dashboard', WELCOME_TOAST_MIN_VIEWPORT_PX - 1)).toBe(
+    false,
+  );
 });

@@ -1,4 +1,4 @@
-import { afterEach, expect, it, jest, mock } from 'bun:test';
+import { afterEach, beforeEach, expect, it, jest, mock } from 'bun:test';
 import { act, cleanup } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import type { RowBroadcastSubscription } from '@/lib/supabase/realtime';
@@ -32,9 +32,22 @@ function Inbox() {
   );
 }
 
+// happy-dom binds window.setInterval to the real clock when the window is built, so the
+// fake clock never reaches the fallback poll the provider starts with window.setInterval.
+// Route the window timers through the globals the fake clock does control.
+const windowTimers = { set: window.setInterval, clear: window.clearInterval };
+beforeEach(() => {
+  window.setInterval = ((handler: () => void, ms?: number) =>
+    setInterval(handler, ms)) as unknown as typeof window.setInterval;
+  window.clearInterval = ((id?: number) =>
+    clearInterval(id)) as unknown as typeof window.clearInterval;
+});
+
 afterEach(() => {
   cleanup();
   jest.useRealTimers();
+  window.setInterval = windowTimers.set;
+  window.clearInterval = windowTimers.clear;
 });
 
 it('joins once, preserves a wake during a read and discards a previous viewer’s late result', async () => {

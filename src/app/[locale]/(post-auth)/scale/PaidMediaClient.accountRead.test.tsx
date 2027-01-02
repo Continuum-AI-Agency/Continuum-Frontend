@@ -13,6 +13,7 @@ import { render } from '@/i18n/__tests__/render';
  */
 
 import { afterEach, describe, expect, it, mock } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useCampaignStore } from '@/CampaignCanvas/stores/useCampaignStore';
@@ -129,8 +130,15 @@ afterEach(() => {
   );
 });
 
+// The page names the brand's purchase through React Query, so it renders under a client.
 const page = (): ReactNode => (
-  <PaidMediaClientPage brandProfileId="brand-1" brandName="Test Brand" initialAdAccountId="act-1" />
+  <QueryClientProvider client={new QueryClient()}>
+    <PaidMediaClientPage
+      brandProfileId="brand-1"
+      brandName="Test Brand"
+      initialAdAccountId="act-1"
+    />
+  </QueryClientProvider>
 );
 
 describe('a cited optimizer figure opens the account read from the Jaina tab', () => {

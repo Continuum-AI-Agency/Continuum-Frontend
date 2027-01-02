@@ -26,7 +26,10 @@ function deferred<T>() {
 const onAccount = (value: string | null) => {
   accounts.push(value);
 };
+// The bar words a failed read with the client's own helpers, so the fake keeps them.
+const actualClient = { ...(await import('@/lib/paid-media/jaina-activity-client')) };
 mock.module('@/lib/paid-media/jaina-activity-client', () => ({
+  ...actualClient,
   fetchBrandScaffolds: async ({ brandId }: { brandId: string }) => [
     summary(`${brandId}A`),
     summary(`${brandId}B`),
@@ -168,7 +171,14 @@ it('a failed proposal read says so in words, never the library error', async () 
   const read = pending.get('oneA');
   if (!read) throw new Error('oneA was never requested');
   await act(async () => {
-    read.reject(new Error('Could not load the campaign scaffold: TypeError: Failed to fetch'));
+    // What the client rejects with: its own failure, the library error kept as the cause.
+    read.reject(
+      new actualClient.CanvasReadFailure(
+        'Could not load the campaign scaffold: TypeError: Failed to fetch',
+        'read',
+        new TypeError('Failed to fetch'),
+      ),
+    );
   });
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toContain("Couldn't load this proposal");

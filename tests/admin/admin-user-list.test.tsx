@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from 'bun:test';
+import { beforeEach, expect, mock, test, vi } from 'bun:test';
 
 import type { AdminPagination, AdminUser, PermissionRow } from '@/components/admin/adminUserTypes';
 import { renderToStaticMarkup } from '@/i18n/__tests__/render';
@@ -13,8 +13,9 @@ const routerPushSpy = vi.fn<(path: string) => void>();
 let searchParams = new URLSearchParams();
 
 // Spread the real module: the localized links read usePathname/useParams from it.
+// mock.module, not vi.mock: vi.mock is hoisted above this import, and the factory needs it.
 const navigation = await import('next/navigation');
-vi.mock('next/navigation', () => ({
+mock.module('next/navigation', () => ({
   ...navigation,
   useRouter: () => ({ push: routerPushSpy }),
   useSearchParams: () => ({
@@ -23,11 +24,11 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
-vi.mock('@/components/ui/ToastProvider', () => ({
+mock.module('@/components/ui/ToastProvider', () => ({
   useToast: () => ({ show: vi.fn() }),
 }));
 
-vi.mock('@/lib/supabase/client', () => ({
+mock.module('@/lib/supabase/client', () => ({
   createSupabaseBrowserClient: () => ({
     functions: { invoke: vi.fn() },
   }),

@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from 'bun:test';
 import { createTranslator } from 'next-intl';
 import { englishMessages } from '@/i18n/__tests__/render';
 
-// Admin and Settings translate their titles on the server; outside an RSC request the real
+// Admin, Scale and Settings translate their titles on the server; outside an RSC request the real
 // next-intl/server throws, so they are given the English catalogs. `mock.module` is not
 // hoisted, so the layouts are imported after it.
 const intlServer = await import('next-intl/server');
@@ -15,7 +15,7 @@ mock.module('next-intl/server', () => ({
 const { generateMetadata: adminMetadata } = await import('./admin/layout');
 const { metadata: aiStudioMetadata } = await import('./ai-studio/layout');
 const { metadata: organicMetadata } = await import('./organic/layout');
-const { metadata: scaleMetadata } = await import('./scale/layout');
+const { generateMetadata: scaleMetadata } = await import('./scale/layout');
 const { generateMetadata: settingsMetadata } = await import('./settings/layout');
 
 describe('post-auth route metadata', () => {
@@ -27,8 +27,8 @@ describe('post-auth route metadata', () => {
     expect(organicMetadata.title).toBe('Organic | Continuum AI');
   });
 
-  it('gives Scale its own document title', () => {
-    expect(scaleMetadata.title).toBe('Scale | Continuum AI');
+  it('gives Paid (the /scale route) its own document title', async () => {
+    expect((await scaleMetadata()).title).toBe('Paid | Continuum AI');
   });
 
   it('gives Settings its own document title', async () => {
@@ -43,7 +43,7 @@ describe('post-auth route metadata', () => {
     const titles = [
       aiStudioMetadata.title,
       organicMetadata.title,
-      scaleMetadata.title,
+      (await scaleMetadata()).title,
       (await settingsMetadata()).title,
       (await adminMetadata()).title,
     ];

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
+import { MAX_BATCH_ITEMS } from '@continuum/contracts';
 import { csvFirstColumn } from './csvFirstColumn';
 
 describe('csvFirstColumn', () => {
@@ -44,15 +45,15 @@ describe('csvFirstColumn', () => {
   });
 
   it('reports truncation instead of silently cutting', () => {
-    const rows = Array.from({ length: 105 }, (_, index) => `row-${index}`).join('\n');
+    const rows = Array.from({ length: MAX_BATCH_ITEMS + 5 }, (_, index) => `row-${index}`).join('\n');
     const result = csvFirstColumn(rows);
-    expect(result.values).toHaveLength(100);
+    expect(result.values).toHaveLength(MAX_BATCH_ITEMS);
     expect(result.truncated).toBe(true);
-    expect(result.values[99]).toBe('row-99');
+    expect(result.values.at(-1)).toBe(`row-${MAX_BATCH_ITEMS - 1}`);
   });
 
   it('does not report truncation at exactly the cap', () => {
-    const rows = Array.from({ length: 100 }, (_, index) => `row-${index}`).join('\n');
+    const rows = Array.from({ length: MAX_BATCH_ITEMS }, (_, index) => `row-${index}`).join('\n');
     expect(csvFirstColumn(rows).truncated).toBe(false);
   });
 

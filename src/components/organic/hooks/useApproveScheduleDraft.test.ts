@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock, vi } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from '@testing-library/react';
 import * as React from 'react';
@@ -7,27 +7,29 @@ import { renderHook } from '@/i18n/__tests__/render';
 import { publishAccountsKey } from '@/lib/organic/publishTargets';
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
 
+// mock.module, not vi.mock: vi.mock is hoisted above the imports and these constants, and the
+// store factory needs both. The hooks are imported after the fakes are in place.
 const showMock = vi.fn();
 const updateDraftMock = vi.fn();
 const BRAND_ID = '32841a24-9e31-480c-8a3a-7ebc3cde0569';
 
-vi.mock('@/lib/auth/getBrowserAccessToken', () => ({
+mock.module('@/lib/auth/getBrowserAccessToken', () => ({
   getBrowserAccessToken: async () => 'test-token',
 }));
 
-vi.mock('@/components/ui/ToastProvider', () => ({
+mock.module('@/components/ui/ToastProvider', () => ({
   useToast: () => ({ show: showMock }),
 }));
 
-vi.mock('@/lib/organic/store', () =>
+mock.module('@/lib/organic/store', () =>
   createCalendarStoreStub({
     updateDraft: updateDraftMock,
     accountContext: { accountIds: {}, brandId: BRAND_ID },
   }),
 );
 
-import { useApproveScheduleDraft } from './useApproveScheduleDraft';
-import { useUnscheduleDraft } from './useUnscheduleDraft';
+const { useApproveScheduleDraft } = await import('./useApproveScheduleDraft');
+const { useUnscheduleDraft } = await import('./useUnscheduleDraft');
 
 const API_BASE = 'https://api.trycontinuum.ai';
 

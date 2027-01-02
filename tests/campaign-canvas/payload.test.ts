@@ -179,7 +179,7 @@ describe('campaign canvas canonical payload', () => {
     const creative = payload.nodes.find((node) => node.nodeId === 'creative-defaults');
 
     if (adSet?.nodeType === 'ad-set') {
-      expect(adSet.options.optimizationGoal).toBe('CONVERSIONS');
+      expect(adSet.options.optimizationGoal).toBe('OFFSITE_CONVERSIONS');
       expect(adSet.options.billingEvent).toBe('IMPRESSIONS');
       expect(adSet.options.bidStrategy).toBe('LOWEST_COST_WITHOUT_CAP');
       expect(adSet.options.budgetType).toBe('DAILY');
