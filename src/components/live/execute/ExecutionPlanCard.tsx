@@ -30,6 +30,7 @@ import {
   executionHasRed,
   executionLanguageOf,
   executionPlatformOf,
+  executionSettledNoteOf,
   executionStepConfirmed,
   isPlannerFixStep,
   type LiveExecutionPlanFrame,
@@ -546,7 +547,11 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           {words.undoUnconfirmed(where ?? 'Continuum')}
         </p>
       ) : null}
-      {state === 'discarded' ? <p className={line}>{words.discarded}</p> : null}
+      {state === 'discarded' ? (
+        <p className={line} data-testid="execution-plan-discarded">
+          {executionSettledNoteOf(execution, language) ?? words.discarded}
+        </p>
+      ) : null}
       {(state === 'task_open' || state === 'task_done') &&
       task?.params.kind === 'human_task' ? (
         <p className={line} data-testid="execution-plan-due">

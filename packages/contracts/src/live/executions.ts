@@ -248,6 +248,32 @@ export const EXECUTION_TEAM_ROLES = ['owner', 'admin', 'operator', 'viewer', 'cl
 export const executionTeamRoleSchema = z.enum(EXECUTION_TEAM_ROLES);
 export type ExecutionTeamRole = z.infer<typeof executionTeamRoleSchema>;
 
+/**
+ * How long a recommended plan waits for a decision (owner 2027-01-01): 48 h from when it was
+ * proposed. After that it leaves the board as «Venció» — a discard with its reason, never a
+ * deletion — and it may be proposed again with today's figures.
+ */
+export const EXECUTION_OPEN_HOURS = 48;
+
+/**
+ * Why a plan left the board with nobody's «Descartar» (owner 2027-01-01): it expired, a newer plan
+ * on the same object replaced it, or it no longer applies. Only a person's «Descartar» is a
+ * rejection; a plan settled for one of these reasons may be proposed again.
+ */
+export const EXECUTION_SETTLED_CODES = ['expired', 'replaced', 'no_longer_applies'] as const;
+export type ExecutionSettledCode = (typeof EXECUTION_SETTLED_CODES)[number];
+
+export const executionDiscardReasonSchema = z.object({
+  code: z.enum(EXECUTION_SETTLED_CODES),
+  /** no_longer_applies: what no longer applies («Ya no aplica: …»), in both languages. */
+  detail: liveLocalizedSchema.optional(),
+  /** replaced: the newer plan that replaced it. */
+  replacedBy: z.object({ executionId: z.string().min(1), title: z.string().min(1) }).optional(),
+  /** expired: it had been approved and was waiting for an admin (its figures were stale by then). */
+  waitedFor: z.enum(['admin']).optional(),
+});
+export type ExecutionDiscardReason = z.infer<typeof executionDiscardReasonSchema>;
+
 /** Who must approve. Today any member of the brand may (owner decision 2026-12-15). */
 export const executionApprovalSchema = z.object({
   rule: z.literal('any_member'),
@@ -284,6 +310,8 @@ export const executionApprovalSchema = z.object({
   /** "Descartar": nobody runs it; the tab and the chat keep it as discarded. */
   discardedAt: z.string().nullable().optional(),
   discardedBy: uuid.nullable().optional(),
+  /** Set when nobody discarded it (expired, replaced, no longer applies); absent = a person did. */
+  discardReason: executionDiscardReasonSchema.optional(),
 });
 export type ExecutionApproval = z.infer<typeof executionApprovalSchema>;
 
@@ -1018,6 +1046,39 @@ export function executionCardLabel(
     discarded: { es: 'Descartado', en: 'Discarded' },
   };
   return words[state][context.language];
+}
+
+/**
+ * The line under «Descartado» when nobody discarded the plan (owner 2027-01-01): «Venció…»,
+ * «Reemplazada por una más nueva: …» or «Ya no aplica: …». Null for a person's «Descartar» and for
+ * a plan still open.
+ */
+export function executionSettledNoteOf(
+  execution: Pick<Execution, 'approval'>,
+  language: 'es' | 'en',
+): string | null {
+  const reason = execution.approval.discardedAt ? execution.approval.discardReason : undefined;
+  if (!reason) return null;
+  const es = language === 'es';
+  switch (reason.code) {
+    case 'expired':
+      if (reason.waitedFor === 'admin')
+        return es
+          ? 'Venció mientras esperaba a un administrador: sus cifras ya no son las de hoy.'
+          : "Expired while it waited for an admin: its figures are no longer today's.";
+      return es
+        ? `Venció: pasaron ${EXECUTION_OPEN_HOURS} h sin que nadie lo decidiera.`
+        : `Expired: ${EXECUTION_OPEN_HOURS} h went by with no decision.`;
+    case 'replaced': {
+      const lead = es ? 'Reemplazada por una más nueva' : 'Replaced by a newer one';
+      return reason.replacedBy ? `${lead}: ${reason.replacedBy.title}` : lead;
+    }
+    case 'no_longer_applies': {
+      const what = reason.detail?.[language];
+      if (what) return es ? `Ya no aplica: ${what}` : `No longer applies: ${what}`;
+      return es ? 'Ya no aplica' : 'No longer applies';
+    }
+  }
 }
 
 /** The card's language: the brand's, Spanish when the plan predates it (brandLocale.ts). */

@@ -464,6 +464,35 @@ describe('Por aprobar', () => {
     expect(screen.queryByTestId('execution-plan-approve-run')).toBeNull();
   });
 
+  it('a card that expired or was replaced says so under «Descartado», with no live buttons', () => {
+    const expired = {
+      ...plan,
+      approval: { ...plan.approval, discardedAt: AT, discardReason: { code: 'expired' as const } },
+    };
+    render(<Card frame={frameOf(expired)} />);
+    expect(stateText()).toBe('Descartado');
+    expect(screen.getByTestId('execution-plan-discarded').textContent).toBe(
+      'Venció: pasaron 48 h sin que nadie lo decidiera.',
+    );
+    expect(screen.queryByTestId('execution-plan-approve-run')).toBeNull();
+    cleanup();
+    const replaced = {
+      ...plan,
+      approval: {
+        ...plan.approval,
+        discardedAt: AT,
+        discardReason: {
+          code: 'replaced' as const,
+          replacedBy: { executionId: 'x-2', title: 'Pausar el conjunto' },
+        },
+      },
+    };
+    render(<Card frame={frameOf(replaced)} />);
+    expect(screen.getByTestId('execution-plan-discarded').textContent).toBe(
+      'Reemplazada por una más nueva: Pausar el conjunto',
+    );
+  });
+
   it('"Ajustar" saves the title through PATCH', async () => {
     reply = plan;
     render(<Card />);

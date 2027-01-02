@@ -55,6 +55,11 @@ export type ExecuteErrorCode =
   // admin, and only before any step ran.
   | 'cannot_withdraw'
   | 'already_started'
+  // A card no longer today's (owner 2027-01-01): it expired, a newer one replaced it, or it no
+  // longer applies. The server's own sentence says which (executeErrorDetail).
+  | 'expired'
+  | 'replaced'
+  | 'no_longer_applies'
   | 'failed';
 
 const KNOWN: readonly ExecuteErrorCode[] = [
@@ -73,6 +78,9 @@ const KNOWN: readonly ExecuteErrorCode[] = [
   'discarded',
   'cannot_withdraw',
   'already_started',
+  'expired',
+  'replaced',
+  'no_longer_applies',
 ];
 
 export function executeErrorOf(error: unknown): ExecuteErrorCode {
@@ -94,7 +102,12 @@ export const isNotDeployed = (error: unknown) => executeErrorOf(error) === 'not_
 export const executeApi = {
   list: (brandId: string, view: ExecutionListView) =>
     request<ExecutionListResponse>({
-      path: withQuery(liveExecutionsHttpPath('list'), { brandId, view }),
+      // History also asks for the plans that expired, were replaced or no longer apply, each with
+      // its reason (`settled=1`); a server that does not know the flag ignores it.
+      path: withQuery(
+        liveExecutionsHttpPath('list'),
+        view === 'history' ? { brandId, view, settled: '1' } : { brandId, view },
+      ),
       schema: executionListResponseSchema,
     }),
   get: (brandId: string, id: string) =>
