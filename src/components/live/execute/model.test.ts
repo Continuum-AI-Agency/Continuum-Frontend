@@ -22,6 +22,7 @@ import {
   legacyChatTaskOf,
   measuredOf,
   missingChecks,
+  isOpen,
   openCount,
   summaryOf,
   uniqueById,
@@ -35,6 +36,16 @@ describe('the board', () => {
         ['draft', 'pending_approval', 'scheduled', 'running', 'failed', 'done', 'undone'] as const
       ).map((status) => boardColumnOf({ status })),
     ).toEqual(['pending', 'pending', 'scheduled', 'running', 'running', 'done', 'done']);
+  });
+
+  it('puts a plan set aside (expired, replaced, no longer applies) in Hecho, never open', () => {
+    const settled = {
+      status: 'pending_approval' as const,
+      approval: { discardedAt: '2027-01-03T12:00:00.000Z' },
+    };
+    expect(boardColumnOf(settled)).toBe('done');
+    expect(isOpen(settled)).toBe(false);
+    expect(isOpen({ ...settled, approval: { discardedAt: null } })).toBe(true);
   });
 
   it('holds only changes, the mirrors among the done ones', () => {

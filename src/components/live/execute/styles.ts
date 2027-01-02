@@ -86,7 +86,7 @@ export const EX_ORIGIN =
 export const EX_INTERNAL =
   'inline-flex h-[20px] items-center gap-[3px] whitespace-nowrap rounded-full border border-dashed border-[var(--live-chrome-ink-faint)] px-[6px] text-[10px] font-semibold text-[var(--live-chrome-ink-muted)] [&_svg]:size-[11px] [&_svg]:stroke-[1.75]';
 
-export type StatusTone = 'pend' | 'prog' | 'curso' | 'hecho' | 'bloq' | 'teal';
+export type StatusTone = 'pend' | 'prog' | 'curso' | 'hecho' | 'bloq' | 'teal' | 'aside';
 const STATUS_TONE: Record<StatusTone, string> = {
   pend: 'bg-[var(--live-chrome-neutral-soft)] text-[var(--live-chrome-ink-muted)]',
   prog: 'bg-[var(--live-chrome-accent-soft)] text-[var(--live-chrome-accent-ink)]',
@@ -94,6 +94,8 @@ const STATUS_TONE: Record<StatusTone, string> = {
   hecho: 'bg-[var(--live-chrome-good-soft)] text-[var(--live-chrome-good)]',
   bloq: 'bg-[var(--live-chrome-bad-soft)] text-[var(--live-chrome-bad)]',
   teal: 'bg-[var(--live-chrome-teal-soft)] text-[var(--live-chrome-teal)]',
+  // Set aside (expired, replaced, no longer applies, discarded): an outline, not a pending fill.
+  aside: 'border border-[var(--live-chrome-line)] bg-transparent text-[var(--live-chrome-ink-faint)]',
 };
 export function exStatus(tone: StatusTone, className?: string): string {
   return cn(

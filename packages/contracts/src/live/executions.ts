@@ -293,6 +293,32 @@ export const EXECUTION_TEAM_ROLES = ['owner', 'admin', 'operator', 'viewer', 'cl
 export const executionTeamRoleSchema = z.enum(EXECUTION_TEAM_ROLES);
 export type ExecutionTeamRole = z.infer<typeof executionTeamRoleSchema>;
 
+/**
+ * How long a recommended plan waits for a decision (owner 2027-01-01): 48 h from when it was
+ * proposed. After that it leaves the board as «Venció» — a discard with its reason, never a
+ * deletion — and it may be proposed again with today's figures.
+ */
+export const EXECUTION_OPEN_HOURS = 48;
+
+/**
+ * Why a plan left the board with nobody's «Descartar» (owner 2027-01-01): it expired, a newer plan
+ * on the same object replaced it, or it no longer applies. Only a person's «Descartar» is a
+ * rejection; a plan settled for one of these reasons may be proposed again.
+ */
+export const EXECUTION_SETTLED_CODES = ['expired', 'replaced', 'no_longer_applies'] as const;
+export type ExecutionSettledCode = (typeof EXECUTION_SETTLED_CODES)[number];
+
+export const executionDiscardReasonSchema = z.object({
+  code: z.enum(EXECUTION_SETTLED_CODES),
+  /** no_longer_applies: what no longer applies («Ya no aplica: …»), in both languages. */
+  detail: liveLocalizedSchema.optional(),
+  /** replaced: the newer plan that replaced it. */
+  replacedBy: z.object({ executionId: z.string().min(1), title: z.string().min(1) }).optional(),
+  /** expired: it had been approved and was waiting for an admin (its figures were stale by then). */
+  waitedFor: z.enum(['admin']).optional(),
+});
+export type ExecutionDiscardReason = z.infer<typeof executionDiscardReasonSchema>;
+
 /** Who must approve. Today any member of the brand may (owner decision 2026-12-15). */
 export const executionApprovalSchema = z.object({
   rule: z.literal('any_member'),
@@ -322,6 +348,13 @@ export const executionApprovalSchema = z.object({
    * limit, a brand with an approval chain): nothing runs until an admin approves it as well.
    */
   waitingFor: z.enum(['admin']).nullable().optional(),
+  /** When it began to wait for an admin: its 48 h restart there (F9, 2027-01-02). */
+  waitingSince: z.string().nullable().optional(),
+  /**
+   * When a draft was sent for a decision, when that came after it was proposed: what a newer plan
+   * is measured against for a replacement. Absent = sent when proposed (`createdAt`).
+   */
+  submittedAt: z.string().nullable().optional(),
   /** paid_manage's own reasons the admin is asked for. */
   adminReasons: z.array(z.string()).optional(),
   /** The admin who approved it (the steps run as them). */
@@ -329,6 +362,8 @@ export const executionApprovalSchema = z.object({
   /** "Descartar": nobody runs it; the tab and the chat keep it as discarded. */
   discardedAt: z.string().nullable().optional(),
   discardedBy: uuid.nullable().optional(),
+  /** Set when nobody discarded it (expired, replaced, no longer applies); absent = a person did. */
+  discardReason: executionDiscardReasonSchema.optional(),
 });
 export type ExecutionApproval = z.infer<typeof executionApprovalSchema>;
 
@@ -1193,6 +1228,76 @@ export function executionCardLabel(
     discarded: { es: 'Descartado', en: 'Discarded' },
   };
   return words[state][context.language];
+}
+
+/**
+ * Where an open plan's 48 h count from: when it began to wait for an admin once a member approved
+ * it (F9: the approver gets a full 48 h for the admin), otherwise when it was proposed.
+ */
+export function executionOpenSinceOf(
+  execution: Pick<Execution, 'status' | 'approval' | 'createdAt'>,
+): string {
+  const { approval } = execution;
+  return execution.status === 'scheduled' && approval.waitingFor === 'admin'
+    ? (approval.waitingSince ?? approval.approvedAt ?? execution.createdAt)
+    : execution.createdAt;
+}
+
+/**
+ * «Vence en X h si nadie lo aprueba»: a recommended plan a member approved that waits for an admin,
+ * with nothing run yet, says how long is left. Null for anything else, a person's own plan (it never
+ * expires) or once past (the server sets it aside on its next read).
+ */
+export function executionWaitNoteOf(
+  execution: Pick<Execution, 'status' | 'approval' | 'createdAt' | 'source' | 'readOnly' | 'steps'>,
+  language: 'es' | 'en',
+  now: Date,
+): string | null {
+  const { approval } = execution;
+  if (execution.source === 'manual' || execution.readOnly || approval.discardedAt) return null;
+  if (execution.status !== 'scheduled' || approval.waitingFor !== 'admin') return null;
+  if (!execution.steps.every((step) => step.status === 'pending' && step.result === null))
+    return null;
+  const left =
+    Date.parse(executionOpenSinceOf(execution)) + EXECUTION_OPEN_HOURS * 3_600_000 - now.getTime();
+  if (!Number.isFinite(left) || left <= 0) return null;
+  const hours = Math.ceil(left / 3_600_000);
+  return language === 'es'
+    ? `Vence en ${hours} h si nadie lo aprueba`
+    : `Expires in ${hours} h unless someone approves it`;
+}
+
+/**
+ * The line under «Descartado» when nobody discarded the plan (owner 2027-01-01): «Venció…»,
+ * «Reemplazada por una más nueva: …» or «Ya no aplica: …». Null for a person's «Descartar» and for
+ * a plan still open.
+ */
+export function executionSettledNoteOf(
+  execution: Pick<Execution, 'approval'>,
+  language: 'es' | 'en',
+): string | null {
+  const reason = execution.approval.discardedAt ? execution.approval.discardReason : undefined;
+  if (!reason) return null;
+  const es = language === 'es';
+  switch (reason.code) {
+    case 'expired':
+      if (reason.waitedFor === 'admin')
+        return es
+          ? 'Venció mientras esperaba a un administrador: sus cifras ya no son las de hoy.'
+          : "Expired while it waited for an admin: its figures are no longer today's.";
+      return es
+        ? `Venció: pasaron ${EXECUTION_OPEN_HOURS} h sin que nadie lo decidiera.`
+        : `Expired: ${EXECUTION_OPEN_HOURS} h went by with no decision.`;
+    case 'replaced': {
+      const lead = es ? 'Reemplazada por una más nueva' : 'Replaced by a newer one';
+      return reason.replacedBy ? `${lead}: ${reason.replacedBy.title}` : lead;
+    }
+    case 'no_longer_applies': {
+      const what = reason.detail?.[language];
+      if (what) return es ? `Ya no aplica: ${what}` : `No longer applies: ${what}`;
+      return es ? 'Ya no aplica' : 'No longer applies';
+    }
+  }
 }
 
 /** The card's language: the brand's, Spanish when the plan predates it (brandLocale.ts). */

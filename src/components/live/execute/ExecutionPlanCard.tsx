@@ -30,6 +30,8 @@ import {
   executionHasRed,
   executionLanguageOf,
   executionPlatformOf,
+  executionSettledNoteOf,
+  executionWaitNoteOf,
   executionStepConfirmed,
   isPlannerFixStep,
   type LiveExecutionPlanFrame,
@@ -55,7 +57,7 @@ import {
 } from '@/components/icons';
 import { useHydrated } from '@/hooks/useHydrated';
 import { useLiveContext } from '../shell/LiveContext';
-import { useExecution } from './api';
+import { type ExecuteErrorCode, useExecution } from './api';
 import { cardCopyFor, cardDateOf, cardTimeOf } from './cardCopy';
 import { executeCopyFor } from './copy';
 import { openExecute } from './events';
@@ -104,6 +106,14 @@ export function adminWhyOf(execution: Execution, language: 'es' | 'en'): string[
   return [...new Set(reasons.filter(Boolean))];
 }
 
+/** The refusals that say the plan left the board since the card was drawn. */
+const LEFT_REFUSALS: readonly ExecuteErrorCode[] = [
+  'expired',
+  'replaced',
+  'no_longer_applies',
+  'discarded',
+];
+
 /**
  * The chat's part, parsed at the boundary: a frame that does not read draws nothing. A plan whose
  * one step is an Optimizer portfolio draws the «Armar portafolio» layout (PortfolioPlanCard).
@@ -128,8 +138,13 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
   const [sending, setSending] = useState(false);
   const planState = executionCardStateOf(execution);
   const state = sending && planState === 'to_approve' ? 'applying' : planState;
+  // The chat holds the plan as it was proposed. A tap the server refuses because the plan left
+  // since (it expired, a newer one replaced it, it no longer applies, someone discarded it) makes
+  // the card read it again, so it says why instead of keeping its old buttons.
+  const leftSince =
+    planState !== 'discarded' && runner.refused !== null && LEFT_REFUSALS.includes(runner.refused);
   // While it applies, the card follows the plan (the read polls while something runs).
-  const live = useExecution(brandId, planState === 'applying' ? execution.id : null);
+  const live = useExecution(brandId, planState === 'applying' || leftSince ? execution.id : null);
   useEffect(() => {
     if (live.data?.execution) setAnswer(live.data.execution);
   }, [live.data]);
@@ -159,9 +174,12 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
     frame.actions.includes('approve_and_execute') &&
     access.canApprove &&
     execution.status === 'pending_approval';
+  // A plan set aside keeps its status (discarded, expired, replaced): nothing of it is adjusted
+  // or discarded again.
   const canAdjust =
     frame.actions.includes('edit') &&
     access.canPropose &&
+    !execution.approval.discardedAt &&
     (execution.status === 'pending_approval' || execution.status === 'draft');
   // While it waits for an admin, «Descartar» withdraws it (approve-card mockup) — only when the
   // server says this reader may (approval.withdrawable: its approver or an admin, nothing run yet).
@@ -266,6 +284,12 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
   // «Espera a un administrador»: why, in the brand's language, and who approved it. The server
   // names the approver on its reads (approvedByName); a payload without the name leaves the line out.
   const adminWhy = state === 'waiting_admin' ? adminWhyOf(execution, language) : [];
+  // «Vence en X h si nadie lo aprueba»: the 48 h restart from the member's approval (F9). It reads
+  // the reader's clock, so it is drawn once hydrated, like the clock times above.
+  const expires =
+    hydrated && state === 'waiting_admin'
+      ? executionWaitNoteOf(execution, language, new Date())
+      : null;
   const approver = execution.approval.approvedByName?.trim() || null;
   // «(operador)» after the name, when the server sends the approver's role.
   const approverRole = execution.approval.approvedByRole ?? null;
@@ -489,6 +513,11 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           </p>
         </div>
       ) : null}
+      {state === 'waiting_admin' && expires ? (
+        <p className={line} data-testid="execution-plan-expires">
+          {expires}
+        </p>
+      ) : null}
       {state === 'waiting_admin' && (approver || charges) ? (
         <p className="m-0 flex flex-wrap items-center gap-x-[10px] gap-y-[2px] text-[11px] text-[var(--live-chrome-ink-muted)]">
           {approver ? (
@@ -558,7 +587,11 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           {words.undoUnconfirmed(where ?? 'Continuum')}
         </p>
       ) : null}
-      {state === 'discarded' ? <p className={line}>{words.discarded}</p> : null}
+      {state === 'discarded' ? (
+        <p className={line} data-testid="execution-plan-discarded">
+          {executionSettledNoteOf(execution, language) ?? words.discarded}
+        </p>
+      ) : null}
       {(state === 'task_open' || state === 'task_done') &&
       task?.params.kind === 'human_task' ? (
         <p className={line} data-testid="execution-plan-due">

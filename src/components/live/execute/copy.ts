@@ -174,6 +174,13 @@ const ES = {
     failed: 'Falló',
     undone: 'Deshecho',
   } satisfies Record<ExecutionStatus, string>,
+  /** The detail's pill for a plan set aside, by why it left (no reason: a person's «Descartar»). */
+  setAside: {
+    expired: 'Vencido',
+    replaced: 'Reemplazado',
+    no_longer_applies: 'Ya no aplica',
+    discarded: 'Descartado',
+  },
   blocked: 'Bloqueada',
   stepStatus: {
     pending: 'Pendiente',
@@ -257,6 +264,10 @@ const ES = {
       'Mientras espera a un administrador, lo descarta quien lo aprobó o un administrador.',
     already_started:
       'Una parte ya llegó a la plataforma: ya no se puede descartar. Lo que falta espera a un administrador.',
+    expired:
+      'Esta propuesta venció: pasaron 48 h sin decidirse y sus cifras ya no son las de hoy. Pídele a Jaina una nueva.',
+    replaced: 'Esta propuesta fue reemplazada por una más nueva. Decide esa.',
+    no_longer_applies: 'Esta propuesta ya no aplica: no se cambió nada.',
     failed: 'No se pudo. Inténtalo de nuevo en un momento.',
   },
   notDeployedTitle: 'Ejecutar todavía no está disponible',
@@ -451,6 +462,12 @@ const EN: ExecuteCopy = {
     failed: 'Failed',
     undone: 'Undone',
   },
+  setAside: {
+    expired: 'Expired',
+    replaced: 'Replaced',
+    no_longer_applies: 'No longer applies',
+    discarded: 'Discarded',
+  },
   blocked: 'Blocked',
   stepStatus: {
     pending: 'Pending',
@@ -531,6 +548,10 @@ const EN: ExecuteCopy = {
     cannot_withdraw: 'While it waits for an admin, whoever approved it or an admin discards it.',
     already_started:
       'Part of it already reached the platform: it can no longer be discarded. The rest waits for an admin.',
+    expired:
+      'This proposal expired: 48 h went by with no decision and its figures are no longer today’s. Ask Jaina for a new one.',
+    replaced: 'A newer proposal replaced this one. Decide that one.',
+    no_longer_applies: 'This proposal no longer applies: nothing was changed.',
     failed: 'That did not work. Try again in a moment.',
   },
   notDeployedTitle: 'Execute is not available yet',

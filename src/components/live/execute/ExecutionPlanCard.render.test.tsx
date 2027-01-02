@@ -26,6 +26,8 @@ const AT = '2026-12-16T15:05:00.000Z';
 type Sent = { path: string; method: string; body: unknown };
 const sent: Sent[] = [];
 let refusal: { status: number; error: string; message: string } | null = null;
+/** The refusal answers the writes only: a read still answers `reply` (the plan as it is now). */
+let refusesWritesOnly = false;
 
 const budgetStep = (init: Partial<ExecutionStep> = {}) =>
   step({
@@ -94,7 +96,7 @@ mock.module('@/lib/api/http', () => {
   }) => {
     sent.push({ path, method, body });
     if (hold) await hold;
-    if (refusal)
+    if (refusal && !(refusesWritesOnly && method === 'GET'))
       throw new ApiError(refusal.message, refusal.status, undefined, {
         error: refusal.error,
         message: refusal.message,
@@ -126,6 +128,7 @@ afterEach(() => {
   sent.length = 0;
   toasts.length = 0;
   refusal = null;
+  refusesWritesOnly = false;
   reply = applied;
   hold = null;
 });
@@ -470,6 +473,73 @@ describe('Por aprobar', () => {
     });
     await waitFor(() => expect(stateText()).toBe('Descartado'));
     expect(screen.queryByTestId('execution-plan-approve-run')).toBeNull();
+  });
+
+  it('a card that expired or was replaced says so under «Descartado», with no live buttons', () => {
+    const expired = {
+      ...plan,
+      approval: { ...plan.approval, discardedAt: AT, discardReason: { code: 'expired' as const } },
+    };
+    render(<Card frame={frameOf(expired)} />);
+    expect(stateText()).toBe('Descartado');
+    expect(screen.getByTestId('execution-plan-discarded').textContent).toBe(
+      'Venció: pasaron 48 h sin que nadie lo decidiera.',
+    );
+    // No button at all: a plan set aside keeps its status, so «Ajustar» and «Descartar» go too.
+    for (const button of ['approve-run', 'edit', 'discard'])
+      expect(screen.queryByTestId(`execution-plan-${button}`)).toBeNull();
+    cleanup();
+    const replaced = {
+      ...plan,
+      approval: {
+        ...plan.approval,
+        discardedAt: AT,
+        discardReason: {
+          code: 'replaced' as const,
+          replacedBy: { executionId: 'x-2', title: 'Pausar el conjunto' },
+        },
+      },
+    };
+    render(<Card frame={frameOf(replaced)} />);
+    expect(screen.getByTestId('execution-plan-discarded').textContent).toBe(
+      'Reemplazada por una más nueva: Pausar el conjunto',
+    );
+  });
+
+  it('a stale card tapped after it expired or was replaced re-reads the plan: the reason, not its old buttons', async () => {
+    const cases = [
+      {
+        code: 'expired',
+        reason: { code: 'expired' as const },
+        line: 'Venció: pasaron 48 h sin que nadie lo decidiera.',
+      },
+      {
+        code: 'replaced',
+        reason: {
+          code: 'replaced' as const,
+          replacedBy: { executionId: 'x-2', title: 'Pausar el conjunto' },
+        },
+        line: 'Reemplazada por una más nueva: Pausar el conjunto',
+      },
+    ];
+    for (const { code, reason, line } of cases) {
+      // The chat holds the plan as it was proposed; the server set it aside since.
+      refusal = { status: 409, error: code, message: 'Esta propuesta ya no está vigente.' };
+      refusesWritesOnly = true;
+      reply = { ...plan, approval: { ...plan.approval, discardedAt: AT, discardReason: reason } };
+      render(<Card />);
+      expect(stateText()).toBe('Por aprobar');
+      await click('execution-plan-approve-run');
+      await waitFor(() => expect(stateText()).toBe('Descartado'));
+      expect(screen.getByTestId('execution-plan-discarded').textContent).toBe(line);
+      for (const button of ['approve-run', 'edit', 'discard'])
+        expect(screen.queryByTestId(`execution-plan-${button}`)).toBeNull();
+      expect(toasts).toHaveLength(1);
+      expect(sent.filter((s) => s.method === 'GET')).toHaveLength(1);
+      cleanup();
+      sent.length = 0;
+      toasts.length = 0;
+    }
   });
 
   it('"Ajustar" saves the title through PATCH', async () => {
@@ -868,12 +938,42 @@ describe('a change only an admin may make', () => {
     expect(screen.getByTestId('execution-plan-see-execute')).toBeTruthy();
   });
 
+  it('says how long is left before it expires, from the member’s approval (F9)', () => {
+    const since = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    render(
+      <Card
+        frame={frameOf(
+          { ...waiting, approval: { ...waiting.approval, approvedAt: since, waitingSince: since } },
+          MEMBER,
+        )}
+      />,
+    );
+    expect(screen.getByTestId('execution-plan-expires').textContent).toBe(
+      'Vence en 46 h si nadie lo aprueba',
+    );
+  });
+
   it('drawn on the server, says who approved it without the time (the reader’s clock comes after hydration)', () => {
     const host = document.createElement('div');
     host.innerHTML = renderToString(<Card frame={frameOf(waiting, MEMBER)} />);
     expect(host.querySelector('[data-testid="execution-plan-approved-by"]')?.textContent).toBe(
       'Lo aprobó Ana',
     );
+  });
+
+  it('drawn on the server, leaves «Vence en X h» for after hydration (it reads the reader’s clock)', () => {
+    const since = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    const host = document.createElement('div');
+    host.innerHTML = renderToString(
+      <Card
+        frame={frameOf(
+          { ...waiting, approval: { ...waiting.approval, approvedAt: since, waitingSince: since } },
+          MEMBER,
+        )}
+      />,
+    );
+    expect(host.querySelector('[data-testid="execution-plan-approved-by"]')).toBeTruthy();
+    expect(host.querySelector('[data-testid="execution-plan-expires"]')).toBeNull();
   });
 
   it("names the approver's role when the server sends it, in the brand's language", () => {

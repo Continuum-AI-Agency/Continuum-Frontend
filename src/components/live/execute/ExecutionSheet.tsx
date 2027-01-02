@@ -11,6 +11,7 @@ import {
   type ExecutionStep,
   executionHasRed,
   executionMoneyCurrency,
+  executionSettledNoteOf,
 } from '@continuum/contracts';
 import { useState } from 'react';
 import { Check, Play, RotateCcw, Undo2 } from '@/components/icons';
@@ -201,6 +202,11 @@ export function ExecutionSheet({
   const red = execution ? executionHasRed(execution) : false;
   const money = execution ? executionMoneyCurrency(execution) : null;
   const noteReady = !red || note.trim().length >= 10;
+  // Set aside (expired, replaced, no longer applies, discarded): it says why and offers no action,
+  // since the server refuses each with 409.
+  const setAside = execution?.approval.discardedAt
+    ? (executionSettledNoteOf(execution, locale) ?? copy.error.discarded)
+    : null;
   const now = Date.now();
   const measureDue =
     execution?.status === 'done' &&
@@ -233,7 +239,17 @@ export function ExecutionSheet({
                 {execution.title}
               </SheetTitle>
               <div className="flex flex-wrap items-center gap-[6px]">
-                <StatusPill status={execution.status} />
+                {setAside ? (
+                  <span
+                    className={exStatus('aside')}
+                    data-status="set_aside"
+                    data-testid="execute-sheet-status"
+                  >
+                    {copy.setAside[execution.approval.discardReason?.code ?? 'discarded']}
+                  </span>
+                ) : (
+                  <StatusPill status={execution.status} />
+                )}
                 <OriginChip source={execution.source} />
                 <InternalChip execution={execution} />
                 <CreditsChip execution={execution} />
@@ -359,7 +375,15 @@ export function ExecutionSheet({
                 </div>
               ) : null}
             </div>
-            {!execution.readOnly ? (
+            {setAside ? (
+              <div
+                className="mt-auto border-t border-[var(--live-chrome-line)] bg-[var(--live-chrome-app)] p-[14px] text-[12px] text-[var(--live-chrome-ink-muted)]"
+                role="status"
+                data-testid="execute-sheet-set-aside"
+              >
+                {setAside}
+              </div>
+            ) : !execution.readOnly ? (
               <div className="mt-auto grid gap-[8px] border-t border-[var(--live-chrome-line)] bg-[var(--live-chrome-app)] p-[14px]">
                 {execution.status === 'pending_approval' && canApprove && red ? (
                   <label className="grid gap-[4px] text-[11.5px]">

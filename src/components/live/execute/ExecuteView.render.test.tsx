@@ -5,12 +5,13 @@
 // write) and the toast.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import type { Execution } from '@continuum/contracts';
 import { liveExecutionsHttpPath } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { ApiError } from '@/lib/api/errors';
-import { EXECUTE_BRAND_ID, EXECUTE_NOW, executeViews } from './__fixtures__/executions';
+import { EXECUTE_BRAND_ID, EXECUTE_NOW, executeViews, execution } from './__fixtures__/executions';
 
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
 
@@ -18,6 +19,7 @@ type Sent = { path: string; method: string; body: unknown };
 const sent: Sent[] = [];
 let mode: 'ok' | 'not_deployed' = 'ok';
 let access = { canApprove: true, canPropose: true };
+let extraActive: Execution[] = [];
 
 mock.module('@/lib/api/http', () => {
   const request = async ({
@@ -38,10 +40,13 @@ mock.module('@/lib/api/http', () => {
     const url = new URL(path, 'http://x');
     if (url.pathname === liveExecutionsHttpPath('list') && method === 'GET') {
       const view = url.searchParams.get('view') as keyof ReturnType<typeof executeViews>;
-      return executeViews(access)[view];
+      const listed = executeViews(access)[view];
+      return view === 'active' && extraActive.length > 0
+        ? { ...listed, executions: [...listed.executions, ...extraActive] }
+        : listed;
     }
     if (url.pathname.startsWith('/api/live/actions')) return { pending: 2 };
-    const all = Object.values(executeViews(access)).flatMap((v) => v.executions);
+    const all = [...extraActive, ...Object.values(executeViews(access)).flatMap((v) => v.executions)];
     const id = url.pathname.split('/')[5] ?? '';
     const execution = all.find((e) => e.id === id) ?? all[0];
     return { execution, events: [], access };
@@ -68,6 +73,7 @@ afterEach(() => {
   toasts.length = 0;
   mode = 'ok';
   access = { canApprove: true, canPropose: true };
+  extraActive = [];
 });
 
 function Page() {
@@ -204,5 +210,98 @@ describe('Ejecutar — not deployed yet', () => {
     const calm = await screen.findByTestId('execute-not-deployed');
     expect(calm.textContent).toContain('todavía no está disponible');
     expect(screen.queryByTestId('execute-failed')).toBeNull();
+  });
+});
+
+// A member approved it and it waits for an admin: the 48 h restart from that approval, and the board
+// says how long is left (F9, 2027-01-02).
+describe('Ejecutar — a plan waiting for an admin', () => {
+  it('says «Vence en X h si nadie lo aprueba» on its card', async () => {
+    const since = new Date(EXECUTE_NOW.getTime() - 2 * 3_600_000).toISOString();
+    const base = execution({ title: 'Subir el presupuesto del conjunto' });
+    extraActive = [
+      {
+        ...base,
+        source: 'live_chat',
+        status: 'scheduled',
+        scheduledFor: null,
+        approval: { ...base.approval, approvedAt: since, waitingFor: 'admin', waitingSince: since },
+      },
+    ];
+    render(<Page />);
+    await waitFor(() =>
+      expect(screen.getByTestId('execute-card-expires').textContent).toBe(
+        'Vence en 46 h si nadie lo aprueba',
+      ),
+    );
+  });
+});
+
+// A plan set aside (expired, replaced, no longer applies, discarded) says why in «Hecho», and its
+// detail offers no action: the server refuses every one with 409 (2027-01-02 screens).
+describe('Ejecutar — a plan set aside', () => {
+  const setAside = (reason?: Execution['approval']['discardReason']): Execution => {
+    const base = execution({ title: 'Bajar el presupuesto del conjunto' });
+    return {
+      ...base,
+      source: 'live_chat',
+      status: 'pending_approval',
+      approval: {
+        ...base.approval,
+        discardedAt: EXECUTE_NOW.toISOString(),
+        discardedBy: null,
+        ...(reason ? { discardReason: reason } : {}),
+      },
+    };
+  };
+
+  it('its card in «Hecho» says why, with no «Falta aprobación»', async () => {
+    extraActive = [setAside({ code: 'expired' })];
+    render(<Page />);
+    const done = await screen.findByTestId('execute-column-done');
+    await waitFor(() =>
+      expect(within(done).getByTestId('execute-card-set-aside').textContent).toBe(
+        'Venció: pasaron 48 h sin que nadie lo decidiera.',
+      ),
+    );
+    const card = within(done).getByTestId('execute-card-set-aside').closest('[data-testid="execute-card"]');
+    expect(card?.querySelector('[data-testid="execute-card-needs-ok"]')).toBeNull();
+  });
+
+  it('its detail says why and offers no button', async () => {
+    extraActive = [
+      setAside({ code: 'replaced', replacedBy: { executionId: 'x-2', title: 'Pausar el conjunto' } }),
+    ];
+    render(<Page />);
+    const done = await screen.findByTestId('execute-column-done');
+    const reason = await within(done).findByTestId('execute-card-set-aside');
+    fireEvent.click(reason);
+    await waitFor(() =>
+      expect(screen.getByTestId('execute-sheet-set-aside').textContent).toBe(
+        'Reemplazada por una más nueva: Pausar el conjunto',
+      ),
+    );
+    expect(screen.queryByTestId('execute-sheet-approve-run')).toBeNull();
+    expect(screen.queryByTestId('execute-sheet-approve')).toBeNull();
+    expect(screen.queryByTestId('execute-sheet-submit')).toBeNull();
+  });
+
+  it('its detail header names why it left, in a neutral pill, never «Pendiente»', async () => {
+    for (const [reason, label] of [
+      [{ code: 'expired' }, 'Vencido'],
+      [{ code: 'replaced' }, 'Reemplazado'],
+      [{ code: 'no_longer_applies' }, 'Ya no aplica'],
+      [undefined, 'Descartado'],
+    ] as const) {
+      extraActive = [setAside(reason)];
+      render(<Page />);
+      const done = await screen.findByTestId('execute-column-done');
+      fireEvent.click(await within(done).findByTestId('execute-card-set-aside'));
+      const pill = await screen.findByTestId('execute-sheet-status');
+      expect(pill.textContent).toBe(label);
+      expect(pill.getAttribute('data-status')).toBe('set_aside');
+      expect(pill.className).not.toContain('--live-chrome-neutral-soft');
+      cleanup();
+    }
   });
 });

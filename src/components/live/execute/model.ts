@@ -32,10 +32,15 @@ const DAY_MS = 86_400_000;
 export const isInternal = (execution: Pick<Execution, 'source'>) =>
   execution.source === 'optimizer';
 
-export const isOpen = (execution: Pick<Execution, 'status'>) =>
-  EXECUTION_ACTIVE_STATUSES.includes(execution.status);
+type Listed = Pick<Execution, 'status'> & { approval?: Pick<Execution['approval'], 'discardedAt'> };
 
-export function boardColumnOf(execution: Pick<Execution, 'status'>): BoardColumn {
+/** Still moving: an active status, and nobody set it aside (discarded, expired, replaced). */
+export const isOpen = (execution: Listed) =>
+  EXECUTION_ACTIVE_STATUSES.includes(execution.status) && !execution.approval?.discardedAt;
+
+/** A plan set aside (history's `settled=1`: expired, replaced, no longer applies) lands in Hecho. */
+export function boardColumnOf(execution: Listed): BoardColumn {
+  if (execution.approval?.discardedAt) return 'done';
   switch (execution.status) {
     case 'draft':
     case 'pending_approval':
