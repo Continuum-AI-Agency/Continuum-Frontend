@@ -849,13 +849,22 @@ function SetList({
     .map((adset) => adset.costPerResult7d)
     .filter((cost): cost is number => typeof cost === 'number');
   const best = !edit && costs.length > 1 ? Math.min(...costs) : null;
+  // One grid for the list, each row a subgrid: the spend and cost columns line up across rows.
   const row = edit
-    ? 'grid grid-cols-[16px_minmax(0,1fr)_auto_auto] items-center gap-x-[10px]'
-    : 'grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-[10px]';
+    ? 'col-span-full grid grid-cols-subgrid items-center'
+    : 'col-span-full grid grid-cols-subgrid items-baseline';
   return (
-    <div className="grid" data-testid="portfolio-sets">
+    <div
+      className={cn(
+        'grid gap-x-[10px]',
+        edit
+          ? 'grid-cols-[16px_minmax(0,1fr)_auto_auto]'
+          : 'grid-cols-[minmax(0,1fr)_auto_auto]',
+      )}
+      data-testid="portfolio-sets"
+    >
       <p
-        className="m-0 mb-[2px] text-[11px] text-[var(--live-chrome-ink-muted)]"
+        className="col-span-full m-0 mb-[2px] text-[11px] text-[var(--live-chrome-ink-muted)]"
         data-testid="portfolio-sets-head"
       >
         {words.setsHead(params.adsets.length, unit)}
@@ -1042,11 +1051,12 @@ function ModePicker({
   said: (field: string, after: string) => { after: string };
 }) {
   const group = useId();
+  // On a phone the three modes take the row under their label, so they fit on one line.
   return (
-    <div className="flex items-center gap-[10px] text-[11.5px] text-[var(--live-chrome-ink-muted)]">
+    <div className="flex items-center gap-[10px] text-[11.5px] text-[var(--live-chrome-ink-muted)] max-sm:flex-col max-sm:items-stretch max-sm:gap-[4px]">
       <span className="w-[52px] flex-none">{words.mode}</span>
       <div
-        className="inline-flex max-w-full flex-wrap rounded-[8px] bg-[var(--live-chrome-neutral-soft)] p-[2px]"
+        className="inline-flex max-w-full flex-wrap rounded-[8px] bg-[var(--live-chrome-neutral-soft)] p-[2px] max-sm:flex-nowrap"
         role="radiogroup"
         aria-label={words.mode}
       >
@@ -1056,7 +1066,7 @@ function ModePicker({
             <label
               key={mode}
               className={cn(
-                'inline-flex h-[24px] cursor-pointer items-center whitespace-nowrap rounded-[6px] px-[10px] text-[11.5px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--live-chrome-accent)] max-sm:min-h-[36px]',
+                'inline-flex h-[24px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] px-[10px] text-[11.5px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--live-chrome-accent)] max-sm:h-auto max-sm:min-h-[36px] max-sm:flex-1 max-sm:px-[6px]',
                 on
                   ? 'bg-[var(--live-chrome-app)] font-semibold text-[var(--live-chrome-ink)] shadow-[0_1px_2px_rgba(20,10,60,0.1)]'
                   : 'font-medium text-[var(--live-chrome-ink-muted)]',
