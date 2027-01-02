@@ -118,13 +118,26 @@ function visibleStrings(source: string): string[] {
   return [...stripComments(source).matchAll(pattern)].map((match) => (match[1] ?? match[0]).trim());
 }
 
+// A locale dictionary holds the Spanish copy beside the English copy and the reader's locale
+// picks one, so Spanish belongs there. The guard is for Spanish hard-coded into a component.
+const LOCALE_CATALOGS = ['/dashboard/i18n/dictionary.ts'];
+
+// Field names of the stored config that an editor reads and writes: keys, never shown.
+// Named exactly, and checked below like KNOWN_SPANISH, so the list cannot outlive its strings.
+const DATA_KEYS = [
+  "/dashboard/ConfigPanel.tsx: 'presupuesto'",
+  "/dashboard/ConfigPanel.tsx: 'objetivo'",
+];
+
 /** "file: string" for every Spanish string in the surface. */
 function spanishStrings(paths: readonly string[]): string[] {
-  return paths.flatMap((path) =>
-    visibleStrings(readFileSync(path, 'utf8'))
-      .filter((text) => SPANISH.test(text))
-      .map((text) => `${path.replace(ROOT, '')}: ${text}`),
-  );
+  return paths
+    .filter((path) => !LOCALE_CATALOGS.includes(path.replace(ROOT, '')))
+    .flatMap((path) =>
+      visibleStrings(readFileSync(path, 'utf8'))
+        .filter((text) => SPANISH.test(text))
+        .map((text) => `${path.replace(ROOT, '')}: ${text}`),
+    );
 }
 
 /**
@@ -151,12 +164,14 @@ describe('optimizer user-visible vocabulary', () => {
 
   it('ships no Spanish in a user-visible string', () => {
     const found = spanishStrings(files);
-    expect(found.filter((entry) => !KNOWN_SPANISH.includes(entry))).toEqual([]);
+    expect(
+      found.filter((entry) => !KNOWN_SPANISH.includes(entry) && !DATA_KEYS.includes(entry)),
+    ).toEqual([]);
   });
 
   it('keeps no exemption for Spanish that is already gone', () => {
     const found = new Set(spanishStrings(files));
-    expect(KNOWN_SPANISH.filter((entry) => !found.has(entry))).toEqual([]);
+    expect([...KNOWN_SPANISH, ...DATA_KEYS].filter((entry) => !found.has(entry))).toEqual([]);
   });
 
   it('catches Spanish copy and lets English, class names and locale tags through', () => {

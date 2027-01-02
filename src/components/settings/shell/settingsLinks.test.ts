@@ -16,6 +16,12 @@ const LEGACY_READERS = new Set([
   'components/settings/shell/sections.test.ts',
 ]);
 
+// Live renders the link its payload carries, unchanged. Tests, gallery fixtures and dev
+// harnesses replay recorded payloads, some with the legacy form (which the index page above
+// still opens); they write no link of their own, so the legacy-form rule does not read them.
+const REPLAYS_PAYLOADS = (file: string) =>
+  /\.test\.tsx?$/.test(file) || file.includes('/__gallery__/') || file.includes('/(dev)/');
+
 // Redirects in next.config.ts run before any page, so a stale one there shadows a section route.
 const CONFIG_FILES = ['../next.config.ts'];
 
@@ -48,7 +54,10 @@ describe('links into Settings', () => {
 
   it('use /settings/<section>, not the old ?section= query', () => {
     const legacy = files
-      .filter(({ file, text }) => !LEGACY_READERS.has(file) && /\/settings\?section=/.test(text))
+      .filter(
+        ({ file, text }) =>
+          !LEGACY_READERS.has(file) && !REPLAYS_PAYLOADS(file) && /\/settings\?section=/.test(text),
+      )
       .map(({ file }) => file);
     expect(legacy).toEqual([]);
   });

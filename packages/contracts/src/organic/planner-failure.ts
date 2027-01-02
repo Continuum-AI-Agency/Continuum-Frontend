@@ -276,8 +276,8 @@ export const PLANNER_FAILURE_WORDS: Readonly<Record<'es' | 'en', PlannerWords>> 
       not_ready: 'No se publicó nada. Corrige lo que indica la revisión y publica de nuevo.',
       credits:
         'Compra créditos de X en Facturación o activa la facturación automática de X y publica de nuevo.',
-      trashed: 'Restáurala desde la papelera del planificador y luego publícala.',
-      superseded: 'No se publicó nada. Abre el borrador más reciente en el planificador.',
+      trashed: 'Restáurala desde la papelera del Planner y luego publícala.',
+      superseded: 'No se publicó nada. Abre el borrador más reciente en el Planner.',
       tiktok_format:
         'Revisa la publicación en TikTok antes de reintentar (puede que se haya publicado).',
       linkedin_ads_only:

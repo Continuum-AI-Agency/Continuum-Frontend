@@ -54,10 +54,11 @@ let applyOk = true;
 let applyBody: unknown = null;
 // What the read-back (publish-intent) reports about the row's caption.
 let intentBody: unknown = null;
+// Real Responses: the shared HTTP client reads headers and status, not only `ok` and `json`.
 const fetchMock = mock(async (input: unknown, _init?: unknown) =>
   String(input).includes('/publish-intent')
-    ? { ok: true, json: async () => intentBody }
-    : { ok: applyOk, json: async () => applyBody },
+    ? Response.json(intentBody)
+    : Response.json(applyBody, { status: applyOk ? 200 : 500 }),
 );
 const originalFetch = global.fetch;
 
@@ -376,6 +377,19 @@ describe('useApplyBackToPlanner', () => {
   });
 
   describe('a caption save the row does not show', () => {
+    // The read-back is schema-checked, so the fake answers with a whole publish-intent.
+    const intent = (caption: { present: boolean; length: number; preview: string | null }) => ({
+      publishable: true,
+      blockers: [],
+      warnings: [],
+      platform: 'tiktok',
+      format: 'text',
+      account: { id: null, source: 'none' },
+      caption,
+      media: { count: 0, required: 0, source: 'none' },
+      intent_hash: null,
+      expected_updated_at: null,
+    });
     const tiktokSeed = () =>
       makeSeed({
         platform: 'tiktok',
@@ -405,7 +419,7 @@ describe('useApplyBackToPlanner', () => {
     it('reads the row back when the answer carries no caption, and says saved once it is there', async () => {
       editCaption();
       applyBody = { updated_at: '2026-09-22T00:01:00Z' };
-      intentBody = { caption: { present: true, length: 21, preview: 'Edited TikTok caption' } };
+      intentBody = intent({ present: true, length: 21, preview: 'Edited TikTok caption' });
       await apply();
 
       expect(String(fetchMock.mock.calls[1]?.[0])).toContain(
@@ -418,7 +432,7 @@ describe('useApplyBackToPlanner', () => {
     it('reports a failure, not "saved", when the read-back finds no caption', async () => {
       editCaption();
       applyBody = { updated_at: '2026-09-22T00:01:00Z' };
-      intentBody = { caption: { present: false, length: 0, preview: null } };
+      intentBody = intent({ present: false, length: 0, preview: null });
       await apply();
 
       expect(toastTitles()).toEqual(['Apply failed']);
