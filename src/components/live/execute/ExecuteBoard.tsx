@@ -4,7 +4,7 @@
 // decided Recommended actions and the Optimizer's automatic changes among the done ones. A card
 // opens its detail; a pending one the client may approve says so, a done one can be undone.
 
-import { type Execution, executionWaitNoteOf } from '@continuum/contracts';
+import { type Execution, executionSettledNoteOf, executionWaitNoteOf } from '@continuum/contracts';
 import { type KeyboardEvent, type MouseEvent, useState } from 'react';
 import {
   CalendarClock,
@@ -77,7 +77,11 @@ function ActionCard({
 }) {
   const copy = useExecuteCopy();
   const locale = useExecuteLocale();
-  const waiting = execution.status === 'pending_approval';
+  // Set aside (expired, replaced, no longer applies, discarded): it says why and waits for nobody.
+  const setAside = execution.approval.discardedAt
+    ? (executionSettledNoteOf(execution, locale) ?? copy.error.discarded)
+    : null;
+  const waiting = execution.status === 'pending_approval' && !setAside;
   const steps = execution.steps.length;
   const doneSteps = execution.steps.filter((step) => step.status === 'done').length;
   const measured = measuredOf([execution])[0];
@@ -201,7 +205,11 @@ function ActionCard({
           />
         </div>
       ) : null}
-      {legacy === 'asks_change' ? (
+      {setAside ? (
+        <div className={EX_CARD_IMPACT} data-testid="execute-card-set-aside">
+          {setAside}
+        </div>
+      ) : legacy === 'asks_change' ? (
         <div className={EX_CARD_IMPACT}>{copy.legacyAsksChangeHint}</div>
       ) : result14 !== null ? (
         <div className={EX_CARD_IMPACT}>
