@@ -631,14 +631,22 @@ export function LiveTabs({
         aria-expanded={sheetOpen}
         className={topbarTab(
           false,
-          'shrink-0 tabular-nums font-semibold data-[count=true]:rounded-full data-[count=true]:bg-[color-mix(in_srgb,var(--live-chrome-ink)_6%,transparent)] data-[count=true]:text-[var(--live-chrome-ink)] data-[open=true]:text-[var(--live-chrome-ink)]',
+          'shrink-0 tabular-nums font-semibold data-[open=true]:text-[var(--live-chrome-ink)]',
         )}
         data-open={sheetOpen ? 'true' : undefined}
-        data-count={outOfView > 0 ? 'true' : undefined}
         onClick={() => setSheetOpen(true)}
         data-testid="live-tabs-picker"
       >
-        {outOfView > 0 ? `+${outOfView}` : <ChevronDown aria-hidden="true" />}
+        {outOfView > 0 ? (
+          <span
+            className="rounded-full bg-[color-mix(in_srgb,var(--live-chrome-ink)_6%,transparent)] px-[9px] py-[3px] text-[var(--live-chrome-ink)]"
+            data-testid="live-tabs-picker-count"
+          >
+            +{outOfView}
+          </span>
+        ) : (
+          <ChevronDown aria-hidden="true" />
+        )}
       </button>
       <TabIndexSheet
         open={sheetOpen}

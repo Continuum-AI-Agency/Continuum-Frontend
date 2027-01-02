@@ -265,6 +265,12 @@ export function AccordionGroup({
             </div>
           ))}
           {group.board ? (
+            <div
+              className="my-[4px] mr-[4px] ml-[40px] h-px bg-[var(--live-chrome-line)]"
+              data-testid={`nav-board-divider-${group.id}`}
+            />
+          ) : null}
+          {group.board ? (
             <BoardWideRow
               group={group}
               board={group.board}

@@ -376,6 +376,10 @@ describe('the phone’s bar', () => {
     // No layout here: the one tab of the strip counts as out of view.
     const more = screen.getByTestId('live-tabs-picker');
     expect(more.textContent).toBe('+1');
+    // A soft pill inside the 44px target (the mockup's «+4»), not a 44px disc.
+    const pill = within(more).getByTestId('live-tabs-picker-count');
+    expect(pill.className).toContain('rounded-full');
+    expect(more.className).not.toContain('rounded-full');
     expect(more.getAttribute('aria-haspopup')).toBe('dialog');
     expect(more.getAttribute('aria-label')).toBe(dashboard.live_topbar_tabs);
     await tap(more);
