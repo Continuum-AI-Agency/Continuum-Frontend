@@ -103,14 +103,14 @@ export default function ApprovalsClient({ brandProfileId }: Props) {
         tools={
           <>
             <span className="font-data text-xs text-muted-foreground">
-              {total} {status.toLowerCase()}
+              {uiText('approvalsTopbarCount', { count: total, status })}
             </span>
             <KeymapHint />
           </>
         }
         phoneTools={
           <span className="font-data pr-1 text-xs text-muted-foreground">
-            {total} {status.toLowerCase()}
+            {uiText('approvalsTopbarCount', { count: total, status })}
           </span>
         }
       />
