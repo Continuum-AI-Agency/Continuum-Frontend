@@ -63,21 +63,48 @@ export function analyzePcmBeats(
   const framesPerSecond = sampleRate / hop;
   const minLag = Math.max(1, Math.ceil((60 * framesPerSecond) / maxBpm));
   const maxLag = Math.min(envelope.length - 1, Math.floor((60 * framesPerSecond) / minBpm));
-  let bestLag = minLag;
-  let best = 0;
-  let total = 0;
-  for (let lag = minLag; lag <= maxLag; lag += 1) {
+  // The autocorrelation is read one lag past each end of the range so a peak on the edge
+  // still has both neighbours.
+  const autocorrelation = new Float64Array(maxLag + 2);
+  for (let lag = Math.max(1, minLag - 1); lag <= Math.min(envelope.length - 1, maxLag + 1); lag++) {
     let score = 0;
     for (let index = lag; index < envelope.length; index += 1) {
-      score += envelope[index] * envelope[index - lag];
+      score += envelope[index]! * envelope[index - lag]!;
     }
-    total += score;
-    if (score > best) {
-      best = score;
-      bestLag = lag;
-    }
+    autocorrelation[lag] = score;
   }
-  const bpm = Math.max(minBpm, Math.min(maxBpm, Math.round((60 * framesPerSecond) / bestLag)));
+  let best = 0;
+  let total = 0;
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    total += autocorrelation[lag]!;
+    best = Math.max(best, autocorrelation[lag]!);
+  }
+  // A beat period is rarely a whole number of frames (120 BPM at 16 kHz is 62.5), and then its
+  // peak splits across two lags while the exact double (125 = 60 BPM) keeps it whole and wins.
+  // So each lag is scored with its neighbours, and the faster tempo is kept whenever its score
+  // is about the same as its double's.
+  const peakScore = (lag: number) =>
+    (autocorrelation[lag - 1] ?? 0) + (autocorrelation[lag] ?? 0) + (autocorrelation[lag + 1] ?? 0);
+  let bestLag = minLag;
+  for (let lag = minLag + 1; lag <= maxLag; lag++) {
+    if (peakScore(lag) > peakScore(bestLag)) bestLag = lag;
+  }
+  for (
+    let half = Math.round(bestLag / 2);
+    half >= minLag && half < bestLag && peakScore(half) >= 0.9 * peakScore(bestLag);
+    half = Math.round(bestLag / 2)
+  ) {
+    bestLag = half;
+  }
+  // The period itself is the centroid of the split peak, so it keeps its fraction of a frame.
+  let weighted = 0;
+  let weight = 0;
+  for (let lag = bestLag - 1; lag <= bestLag + 1; lag++) {
+    weighted += lag * (autocorrelation[lag] ?? 0);
+    weight += autocorrelation[lag] ?? 0;
+  }
+  const period = weight > 0 ? weighted / weight : bestLag;
+  const bpm = Math.max(minBpm, Math.min(maxBpm, Math.round((60 * framesPerSecond) / period)));
   const prefix = new Float64Array(envelope.length + 1);
   for (let index = 0; index < envelope.length; index++) {
     prefix[index + 1] = prefix[index]! + envelope[index]!;
