@@ -8,6 +8,7 @@ import type {
   AdminUser,
   PermissionRow,
 } from '@/components/admin/adminUserTypes';
+import { Eye } from '@/components/icons';
 import { PageTopBar } from '@/components/navigation/PageTopBar';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
@@ -173,8 +174,13 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
           </Link>
         }
         phoneTools={
-          <Link href="/admin/view-as" className={buttonVariants({ size: 'sm', variant: 'ghost' })}>
-            {uiText('viewAs.title')}
+          <Link
+            href="/admin/view-as"
+            aria-label={uiText('viewAs.title')}
+            title={uiText('viewAs.title')}
+            className={buttonVariants({ size: 'icon-sm', variant: 'ghost' })}
+          >
+            <Eye className="size-4" aria-hidden="true" />
           </Link>
         }
       />
