@@ -1,18 +1,22 @@
 'use client';
 
-// The open menu (248 px) and the phone drawer (312 px, 46 px rows): Live and Chat, then each group
-// as an accordion that opens in place to its sections and tools. Ajustes is the same kind of group,
-// at the foot beside the profile.
+// The open menu (248 px) and the phone drawer (312 px, 46 px rows): Live and Chat, then each of
+// Live's sections (navigation v2, owner 2027-01-01 night) as an accordion that opens in place to
+// its tools and then «Live», the section's board, whose chevron folds its parts under it. Ajustes
+// is the same kind of group, at the foot beside the profile.
 
 import { useTranslations } from 'next-intl';
-import { ChevronDown, ChevronRight } from '@/components/icons';
+import { lazy, Suspense } from 'react';
+import { ChevronDown, ChevronRight, LayoutGrid } from '@/components/icons';
 import { Link } from '@/i18n/navigation';
 import { intentProps } from '@/lib/intent';
 import { cn } from '@/lib/utils';
-import type { MenuEntry, MenuGroup, MenuModel, MenuRow } from './menuModel';
+import type { MenuBoard, MenuEntry, MenuGroup, MenuModel, MenuRow } from './menuModel';
 import type { RowHandlers } from './NavGroupMenu';
 import {
   HOT_TRAIL,
+  NAV_COUNT,
+  NAV_FOLD,
   NAV_GLYPH,
   WIDE_SECTION_LABEL,
   WIDE_TRAIL,
@@ -21,6 +25,10 @@ import {
 } from './navStyles';
 
 const CHEVRON = 'size-[16px] shrink-0 text-[var(--live-chrome-ink-faint)]';
+
+const BoardPartsList = lazy(() =>
+  import('./BoardParts').then((loaded) => ({ default: loaded.BoardPartsList })),
+);
 
 function EntryLink({
   entry,
@@ -104,18 +112,95 @@ function SubRow({ row, tall, handlers }: { row: MenuRow; tall: boolean; handlers
   );
 }
 
+/** «Live», last under an open section: the board's glyph and name, and the chevron of its parts. */
+function BoardWideRow({
+  group,
+  board,
+  tall,
+  handlers,
+  brandId,
+  boardOpen,
+  onToggleBoard,
+}: {
+  group: MenuGroup;
+  board: MenuBoard;
+  tall: boolean;
+  handlers: RowHandlers;
+  brandId: string;
+  boardOpen: boolean;
+  onToggleBoard: () => void;
+}) {
+  const t = useTranslations('navigation');
+  const partsId = `nav-board-parts-${group.id}`;
+  return (
+    <>
+      <div className="relative">
+        <Link
+          href={board.href}
+          aria-label={board.ariaLabel}
+          aria-current={board.current ? 'page' : undefined}
+          className={cn(wideSubRow(tall, board.current), 'pr-[44px]')}
+          onClick={(event) => handlers.onBoard?.(board, null, event)}
+          data-testid={`nav-board-${group.id}`}
+        >
+          <LayoutGrid aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate font-medium">{board.label}</span>
+          {board.count ? (
+            <span className={NAV_COUNT}>{board.count > 99 ? '99+' : board.count}</span>
+          ) : null}
+        </Link>
+        <button
+          type="button"
+          aria-expanded={boardOpen}
+          aria-controls={partsId}
+          aria-label={t(boardOpen ? 'navBoardHideParts' : 'navBoardShowParts', {
+            section: group.label,
+          })}
+          className={cn(NAV_FOLD, tall && 'size-[36px]')}
+          onClick={onToggleBoard}
+          data-testid={`nav-board-fold-${group.id}`}
+        >
+          <ChevronDown
+            aria-hidden="true"
+            className={cn('transition-transform', !boardOpen && '-rotate-90')}
+          />
+        </button>
+      </div>
+      {boardOpen ? (
+        <div id={partsId}>
+          <Suspense fallback={null}>
+            <BoardPartsList
+              brandId={brandId}
+              board={board}
+              tall={tall}
+              testId={partsId}
+              onPick={(part, event) => handlers.onBoard?.(board, part, event)}
+            />
+          </Suspense>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function AccordionGroup({
   group,
   tall,
   open,
   onToggle,
   handlers,
+  brandId = '',
+  boardOpen = false,
+  onToggleBoard,
 }: {
   group: MenuGroup;
   tall: boolean;
   open: boolean;
   onToggle: () => void;
   handlers: RowHandlers;
+  brandId?: string;
+  boardOpen?: boolean;
+  onToggleBoard?: () => void;
 }) {
   const Icon = group.icon;
   const listId = `nav-accordion-${group.id}`;
@@ -143,7 +228,7 @@ export function AccordionGroup({
             )}
             aria-hidden="true"
           />
-          {group.news ? (
+          {group.dot ? (
             <span
               aria-hidden="true"
               className="pointer-events-none absolute -top-[3px] -right-[5px] size-[8px] rounded-full bg-[var(--live-chrome-accent)] ring-2 ring-[var(--live-surface)]"
@@ -151,6 +236,11 @@ export function AccordionGroup({
           ) : null}
         </span>
         <span className="min-w-0 flex-1 truncate">{group.label}</span>
+        {group.badge ? (
+          <span className={NAV_COUNT} data-testid={`nav-badge-${group.id}`}>
+            {group.badge > 99 ? '99+' : group.badge}
+          </span>
+        ) : null}
         {open ? (
           <ChevronDown className={CHEVRON} aria-hidden="true" />
         ) : (
@@ -167,6 +257,17 @@ export function AccordionGroup({
               ))}
             </div>
           ))}
+          {group.board ? (
+            <BoardWideRow
+              group={group}
+              board={group.board}
+              tall={tall}
+              handlers={handlers}
+              brandId={brandId}
+              boardOpen={boardOpen}
+              onToggleBoard={() => onToggleBoard?.()}
+            />
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -180,6 +281,9 @@ export function MenuAccordion({
   onToggleGroup,
   handlers,
   onIntent,
+  brandId = '',
+  boardsOpen = new Set<string>(),
+  onToggleBoard,
 }: {
   model: MenuModel;
   tall: boolean;
@@ -187,6 +291,10 @@ export function MenuAccordion({
   onToggleGroup: (id: string) => void;
   handlers: RowHandlers;
   onIntent?: (href: string) => void;
+  brandId?: string;
+  /** Sections whose «Live» row has its parts unfolded. */
+  boardsOpen?: ReadonlySet<string>;
+  onToggleBoard?: (id: string) => void;
 }) {
   const t = useTranslations('navigation');
   return (
@@ -212,6 +320,9 @@ export function MenuAccordion({
           open={openGroups.has(group.id)}
           onToggle={() => onToggleGroup(group.id)}
           handlers={handlers}
+          brandId={brandId}
+          boardOpen={boardsOpen.has(group.id)}
+          onToggleBoard={() => onToggleBoard?.(group.id)}
         />
       ))}
     </nav>

@@ -36,7 +36,15 @@ export function countWaiting(items: readonly CountedItem[]): number {
 /** The inbox is not this reader's (their role is refused it): its proposals are no part of the count. */
 const inboxRefused = (error: unknown) => error instanceof ApiError && error.status === 403;
 
-export function useExecuteTabCount(brandId: string, enabled: boolean): number | null {
+/**
+ * `sync: false` (the left menu's Ejecutar entry, on every page): reads the stored counts only; the
+ * approval queue's sync stays with Live's own pages.
+ */
+export function useExecuteTabCount(
+  brandId: string,
+  enabled: boolean,
+  { sync = true }: { sync?: boolean } = {},
+): number | null {
   const on = enabled && Boolean(brandId);
   const executions = useQuery({
     queryKey: executeQueryKeys.count(brandId),
@@ -51,7 +59,7 @@ export function useExecuteTabCount(brandId: string, enabled: boolean): number | 
     refetchOnWindowFocus: true,
     retry: false,
   });
-  useInboxSync(brandId, on);
+  useInboxSync(brandId, on && sync);
   const proposals = useQuery({
     queryKey: inboxQueryKeys.count(brandId),
     queryFn: () =>

@@ -120,13 +120,11 @@ export function CommandPalette({
         ]
       : []),
     { id: 'chat', label: menu.chat.label, icon: menu.chat.icon, href: menu.chat.href },
-    ...menu.groups.flatMap((group) =>
-      group.sections.flatMap((section) =>
-        section.rows
-          .filter((row) => !row.soon)
-          .map((row) => ({ id: row.id, label: row.label, icon: row.icon, href: row.href })),
-      ),
-    ),
+    // Every tool once (a tool two sections list, Optimizador, is one entry), Metas included: it sits
+    // in no section of the menu (navigation v2), so ⌘K and Ahora's index are where it is found.
+    ...menu.tools
+      .filter((row) => !row.soon)
+      .map((row) => ({ id: row.id, label: row.label, icon: row.icon, href: row.href })),
   ];
 
   // Page-specific suggestions, resolved from the current route (static map, no

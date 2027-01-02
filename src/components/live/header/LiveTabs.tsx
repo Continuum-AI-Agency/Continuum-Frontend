@@ -27,7 +27,7 @@
 // controls, as the Performance+ bar is, followed by the open panel's tools (LiveHeader), so Live has
 // one top bar instead of two (owner decision 2026-12-17). Without that slot it stands on its own.
 
-import { type LiveCanvas, liveCanvasIsArchived, liveUseCaseOf } from '@continuum/contracts';
+import { type LiveCanvas, liveUseCaseOf } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
 import {
   type ReactNode,
@@ -75,6 +75,7 @@ import { useCallTabMarks } from '../calllive/hooks';
 import { BoardPrivacyMenuItems, useCanSetBoardPrivacy } from '../canvases/BoardPrivacy';
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
+import { type StarterKind, starterKindOf, tabCanvases } from '../canvases/starters';
 import { useExecuteTabCount } from '../execute/count';
 import { createTabIndexHandle, TabIndexMenu, tabIndexTriggerId } from '../index/TabIndexMenu';
 import { type SheetAction, TabIndexSheet } from '../index/TabIndexSheet';
@@ -113,42 +114,7 @@ preloadWhenIdle([ShareDialogPart, TemplateDialogPart, SaveCanvasDialogPart, Arch
 /** The phone layout: the tabs scroll sideways and every target is 44px tall. */
 export const TOPBAR_PHONE_QUERY = '(max-width: 639.98px)';
 
-export type StarterKind = 'paid' | 'organic' | 'creative';
-
-const STARTER_NAMES: Record<StarterKind, readonly string[]> = {
-  paid: ['canales pagos', 'paid channels', 'pagos', 'paid'],
-  organic: ['organico', 'organic'],
-  creative: ['creativos', 'creative'],
-};
-const STARTER_ORDER: readonly StarterKind[] = ['paid', 'organic', 'creative'];
-
-const fold = (name: string) => name.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
-
-/**
- * Which starter panel a canvas is: one the Backend made (no maker) under a starter's name, in
- * either language. A board a person named "Pagos" is theirs, not a starter.
- */
-export function starterKindOf(canvas: Pick<LiveCanvas, 'name' | 'createdBy'>): StarterKind | null {
-  if (canvas.createdBy !== null) return null;
-  const name = fold(canvas.name);
-  for (const kind of STARTER_ORDER) if (STARTER_NAMES[kind].includes(name)) return kind;
-  return null;
-}
-
-/** The saved panels the tabs list, starters first in their own order: archived ones wait in the Archivo. */
-export function tabCanvases(canvases: readonly LiveCanvas[] | undefined): LiveCanvas[] {
-  const saved = (canvases ?? []).filter(
-    (canvas) => canvas.kind === 'saved' && !liveCanvasIsArchived(canvas),
-  );
-  const rank = (canvas: LiveCanvas) => {
-    const kind = starterKindOf(canvas);
-    return kind ? STARTER_ORDER.indexOf(kind) : STARTER_ORDER.length;
-  };
-  return saved
-    .map((canvas, index) => ({ canvas, index }))
-    .sort((a, b) => rank(a.canvas) - rank(b.canvas) || a.index - b.index)
-    .map(({ canvas }) => canvas);
-}
+export { type StarterKind, starterKindOf, tabCanvases } from '../canvases/starters';
 
 /**
  * How many tabs fit before "N más": the open one always stays, taking the last visible place when

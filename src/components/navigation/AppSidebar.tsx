@@ -1,22 +1,34 @@
 'use client';
 
-// The left menu (owner-approved proposal A, 2026-12-31): Live and Chat, then three verb groups
-// (Crear, Medir, Automatizar), with Ajustes and the profile at the foot.
+// The left menu (owner-approved proposal A, 2026-12-31; navigation v2, 2027-01-01 night): Live and
+// Chat, then Live's sections — Canales Pagos, Orgánico, Creativos, Ejecutar — with Ajustes and the
+// profile at the foot. Each section lists its tools and then «Live», the section's board (which
+// the top bar no longer carries), with a chevron that folds the board's parts in place.
 //
-// - Closed (the default, 80 px): a rail with the name under every glyph. Hovering a group, or
-//   Enter, Space, ↓ or → on it, opens only that group's panel, shaped like a Live tab index.
+// - Closed (the default, 80 px): a rail with the name under every glyph. Hovering a section, or
+//   Enter, Space, ↓ or → on it, opens only that section's panel, shaped like a Live tab index.
 // - Open (248 px): the same groups as an accordion, with the ⌘K search in its head. ⌘B toggles
 //   between the two, and each person's choice is remembered in the browser.
 // - Phone: the menu button opens a 312 px drawer with the same accordion in 46 px rows.
 //
 // Tools come from the shared catalog (toolCatalog.ts): a tool the brand's plan lacks is hidden, and
 // Automatizaciones is grey with «Próximamente» where it cannot be used. The brand switcher lives in
-// the top bar only. Forge's render inbox puts an 8 px dot on Crear and «N listos» on Forge's row.
+// the top bar only. Forge's render inbox puts an 8 px dot on Creativos and «N listos» on Forge's
+// row; Ejecutar's open items ride on its entry. A «Live» row opens its board in place when Live is
+// on screen (boardEvents), else goes to it; the board on screen lights its section.
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { type ReactElement, Suspense, useCallback, useMemo, useState } from 'react';
+import {
+  lazy,
+  type ReactElement,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { TopUpDialog } from '@/components/billing/TopUpDialog';
 import { CurrentUserAvatar } from '@/components/current-user-avatar';
 import { PanelLeft, PanelLeftClose, Search, X } from '@/components/icons';
@@ -26,6 +38,7 @@ import {
   topbarChip,
   topbarIconButton,
 } from '@/components/live/header/topbarStyles';
+import { requestLiveBoard } from '@/components/live/shell/boardEvents';
 import { liveSheetHref, requestLiveSheet } from '@/components/live/tools/events';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { SheetClose } from '@/components/ui/sheet';
@@ -42,8 +55,9 @@ import { intentProps } from '@/lib/intent';
 import { cn } from '@/lib/utils';
 import { useCommandPalette } from './CommandPaletteProvider';
 import { navigateAfterForgeExit as guardedNavigate } from './guardedNavigation';
+import type { LiveMenuFacts } from './menu/LiveMenuBridge';
 import { AccordionGroup, MenuAccordion } from './menu/MenuAccordion';
-import { buildMenuModel, type MenuEntry, type MenuModel } from './menu/menuModel';
+import { buildMenuModel, type MenuEntry, type MenuLive, type MenuModel } from './menu/menuModel';
 import { NavGroupMenu, type RowHandlers } from './menu/NavGroupMenu';
 import {
   NAV_GLYPH,
@@ -56,6 +70,52 @@ import {
 import { ProfileMenu } from './ProfileMenu';
 import { runRouteLoader } from './routeLoaders';
 import { useToolAccess } from './toolAccess';
+import type { NavSectionId } from './toolCatalog';
+
+const LiveMenuBridge = lazy(() =>
+  import('./menu/LiveMenuBridge').then((loaded) => ({ default: loaded.LiveMenuBridge })),
+);
+
+/** Which «Live» rows have their parts unfolded (owner NV7 a: collapsed, then as the person left it). */
+const BOARDS_OPEN_KEY = 'continuum:menu-boards-open';
+/** The section the person last picked a tool from, for this visit. */
+const OPENED_FROM_KEY = 'continuum:menu-opened-from';
+const SECTION_IDS: readonly NavSectionId[] = ['paid', 'organic', 'creative', 'execute'];
+const asSection = (value: unknown): NavSectionId | null =>
+  SECTION_IDS.find((id) => id === value) ?? null;
+
+function readBoardsOpen(): ReadonlySet<string> {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(BOARDS_OPEN_KEY) ?? '[]') as unknown;
+    return new Set(Array.isArray(raw) ? raw.filter((id) => asSection(id) !== null) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeBoardsOpen(open: ReadonlySet<string>) {
+  try {
+    window.localStorage.setItem(BOARDS_OPEN_KEY, JSON.stringify([...open]));
+  } catch {
+    // Storage blocked (a private window): the rows simply start folded next time.
+  }
+}
+
+function readOpenedFrom(): NavSectionId | null {
+  try {
+    return asSection(window.sessionStorage.getItem(OPENED_FROM_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function writeOpenedFrom(section: NavSectionId) {
+  try {
+    window.sessionStorage.setItem(OPENED_FROM_KEY, section);
+  } catch {
+    // Storage blocked: a shared tool lights the first section that lists it.
+  }
+}
 
 type AppSidebarProps = {
   /** The active brand's plan + credits (computed server-side). Null until billing is live. */
@@ -101,12 +161,18 @@ function Rail({
   profile,
   onToggle,
   onIntent,
+  brandId,
+  boardsOpen,
+  onToggleBoard,
 }: {
   model: MenuModel;
   handlers: RowHandlers;
   profile: ProfileSlot;
   onToggle: () => void;
   onIntent: (href: string) => void;
+  brandId: string;
+  boardsOpen: ReadonlySet<string>;
+  onToggleBoard: (id: string) => void;
 }) {
   const t = useTranslations('navigation');
   return (
@@ -134,7 +200,14 @@ function Rail({
           className="my-[2px] h-px w-[36px] shrink-0 bg-[var(--live-chrome-line)]"
         />
         {model.groups.map((group) => (
-          <NavGroupMenu key={group.id} group={group} handlers={handlers} />
+          <NavGroupMenu
+            key={group.id}
+            group={group}
+            handlers={handlers}
+            brandId={brandId}
+            boardOpen={boardsOpen.has(group.id)}
+            onToggleBoard={() => onToggleBoard(group.id)}
+          />
         ))}
       </nav>
       <div className="flex shrink-0 flex-col items-center gap-[6px] pt-[6px] pb-[12px]">
@@ -211,6 +284,47 @@ function AppSidebarInner({ billing, changelogEntries }: AppSidebarProps) {
     readString(user?.email?.split('@')[0]) ??
     commonText('unnamedUser');
 
+  // Live's side: the starter boards and Ejecutar's count (a chunk of its own, for a brand with
+  // Live), the board on screen (Live writes it to the address), and where a shared tool came from.
+  const [facts, setFacts] = useState<LiveMenuFacts | null>(null);
+  const [factsBrand, setFactsBrand] = useState<string | null>(null);
+  const takeFacts = useCallback(
+    (next: LiveMenuFacts) => {
+      setFacts(next);
+      setFactsBrand(activeBrandId);
+    },
+    [activeBrandId],
+  );
+  const [openedFrom, setOpenedFrom] = useState<NavSectionId | null>(null);
+  useEffect(() => setOpenedFrom(readOpenedFrom()), []);
+  const canvasParam = searchParams.get('canvas');
+  const tabParam = searchParams.get('tab');
+  const live = useMemo<MenuLive | undefined>(() => {
+    if (!access.hasLive) return undefined;
+    const known = facts && factsBrand === activeBrandId ? facts : null;
+    const boards = known?.boards ?? {};
+    let onBoard: NavSectionId | null = null;
+    if (pathname === '/dashboard') {
+      if (tabParam === 'execute') onBoard = 'execute';
+      else if (canvasParam) {
+        const kind = (Object.keys(boards) as (keyof typeof boards)[]).find(
+          (key) => boards[key] === canvasParam,
+        );
+        onBoard = kind ?? null;
+      }
+    }
+    return { boards, onBoard, executeCount: known?.executeCount ?? null, openedFrom };
+  }, [
+    access.hasLive,
+    facts,
+    factsBrand,
+    activeBrandId,
+    pathname,
+    tabParam,
+    canvasParam,
+    openedFrom,
+  ]);
+
   const model = useMemo(
     () =>
       buildMenuModel({
@@ -220,9 +334,22 @@ function AppSidebarInner({ billing, changelogEntries }: AppSidebarProps) {
         params: searchParams,
         rendersReady,
         isAdmin,
+        live,
       }),
-    [t, access, pathname, searchParams, rendersReady, isAdmin],
+    [t, access, pathname, searchParams, rendersReady, isAdmin, live],
   );
+
+  const [boardsOpen, setBoardsOpen] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => setBoardsOpen(readBoardsOpen()), []);
+  const toggleBoard = useCallback((id: string) => {
+    setBoardsOpen((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      writeBoardsOpen(next);
+      return next;
+    });
+  }, []);
 
   // The accordion starts with the current page's group open.
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => {
@@ -257,10 +384,20 @@ function AppSidebarInner({ billing, changelogEntries }: AppSidebarProps) {
         if (!requestLiveSheet(sheet)) navigateAfterForgeExit(liveSheetHref(sheet));
       },
       onPick: (row) => {
+        if (row.section) {
+          writeOpenedFrom(row.section);
+          setOpenedFrom(row.section);
+        }
         // Forge with renders ready opens its render inbox too, as its old rail icon did.
         if (row.id === 'forge' && rendersReady > 0) renderQueue?.setInboxOpen(true);
       },
       onIntent: (row) => (row.href ? warm(row.href) : undefined),
+      onBoard: (board, part, event) => {
+        // Live on screen opens the board (and goes to the part) in place; otherwise the link goes.
+        if (!requestLiveBoard({ board: board.target, part: part?.target ?? null })) return;
+        event?.preventDefault();
+        if (isMobile) setOpenMobile(false);
+      },
     }),
     [isMobile, setOpenMobile, navigateAfterForgeExit, rendersReady, renderQueue, warm],
   );
@@ -341,6 +478,9 @@ function AppSidebarInner({ billing, changelogEntries }: AppSidebarProps) {
           onToggleGroup={toggleGroup}
           handlers={handlers}
           onIntent={warm}
+          brandId={activeBrandId}
+          boardsOpen={boardsOpen}
+          onToggleBoard={toggleBoard}
         />
       </div>
       <Foot
@@ -379,6 +519,9 @@ function AppSidebarInner({ billing, changelogEntries }: AppSidebarProps) {
         profile={profile}
         onToggle={toggleSidebar}
         onIntent={warm}
+        brandId={activeBrandId}
+        boardsOpen={boardsOpen}
+        onToggleBoard={toggleBoard}
       />
     );
   } else {
@@ -413,6 +556,11 @@ function AppSidebarInner({ billing, changelogEntries }: AppSidebarProps) {
 
   return (
     <>
+      {access.hasLive && activeBrandId ? (
+        <Suspense fallback={null}>
+          <LiveMenuBridge key={activeBrandId} brandId={activeBrandId} onFacts={takeFacts} />
+        </Suspense>
+      ) : null}
       {/* Outside <Sidebar>: the phone drawer unmounts its content, and Top up must stay reachable. */}
       <TopUpDialog view={billing} brandId={activeBrandId} owner={owner} />
       <Sidebar

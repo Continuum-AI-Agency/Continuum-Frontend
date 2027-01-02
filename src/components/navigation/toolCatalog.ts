@@ -1,7 +1,12 @@
-// The one list of tool pages (owner-approved left menu, 2026-12-31). The menu's groups (Crear,
-// Medir, Automatizar), its Ajustes panel, the ⌘K palette and the «Herramientas» group that ends
-// each default Live tab's index all read it, so a tool is named, gated and linked the same way
-// everywhere. Which tools each tab lists is `TAB_TOOLS`, here too: moving them is one edit.
+// The one list of tool pages (owner-approved left menu, 2026-12-31). The menu's sections, its
+// Ajustes panel, the ⌘K palette and the «Herramientas» group that ends Ahora's index all read it,
+// so a tool is named, gated and linked the same way everywhere. Which tools each section lists is
+// `TAB_TOOLS`, here too: moving them is one edit.
+//
+// Navigation v2 (owner, 2027-01-01 night): the menu's verb groups (Crear, Medir, Automatizar) gave
+// way to Live's own sections — Canales Pagos, Orgánico, Creativos, Ejecutar — with the same names
+// and icons their tabs had. Each section lists its tab's tools and then «Live», the section's
+// board. A tool that fits no section (Metas) stays in ⌘K and first in Ahora's index.
 //
 // Gating (owner rule M6 a): a tool whose product the brand's plan lacks is hidden — no padlock, no
 // plan name, no billing link — decided by `isEntryLocked`, the rule the old sidebar drew locks
@@ -17,7 +22,7 @@ import {
   Box,
   Calendar,
   ChartBar,
-  ChartLine,
+  CirclePlay,
   Clapperboard,
   CreditCard,
   Ear,
@@ -29,16 +34,16 @@ import {
   Images,
   Layers2,
   Link as LinkIcon,
+  Megaphone,
   MessageSquareText,
   Settings,
   Shield,
   SlidersHorizontal,
+  Sprout,
   Users,
-  Zap,
 } from '@/components/icons';
 import { isEntryLocked, JAINA_PRODUCTS } from '@/lib/billing/productAccess';
 import { CAD_PROMPT, CHAT_PATH } from './chatRoute';
-import { CreateIcon } from './navIcons';
 
 export type ToolId =
   | 'calendar'
@@ -178,44 +183,6 @@ export const TOOLS: Record<ToolId, Tool> = {
   },
 };
 
-export type NavGroupId = 'create' | 'measure' | 'automate';
-
-export type NavGroup = {
-  id: NavGroupId;
-  labelKey: string;
-  icon: IconComponent;
-  sections: { labelKey: string | null; tools: ToolId[] }[];
-};
-
-export const NAV_GROUPS: readonly NavGroup[] = [
-  {
-    id: 'create',
-    labelKey: 'navGroupCreate',
-    icon: CreateIcon,
-    sections: [
-      { labelKey: 'navSectionContent', tools: ['calendar', 'library'] },
-      { labelKey: 'navSectionProduction', tools: ['canvas', 'forge', 'models3d'] },
-    ],
-  },
-  {
-    id: 'measure',
-    labelKey: 'navGroupMeasure',
-    icon: ChartLine,
-    sections: [
-      { labelKey: 'navSectionResults', tools: ['organicAnalytics', 'reports', 'goals'] },
-      { labelKey: 'navSectionMarket', tools: ['competition', 'listening'] },
-    ],
-  },
-  {
-    id: 'automate',
-    labelKey: 'navGroupAutomate',
-    icon: Zap,
-    sections: [
-      { labelKey: null, tools: ['optimizer', 'adWatches', 'commentRules', 'automations'] },
-    ],
-  },
-];
-
 export type SettingsRow = {
   id: string;
   labelKey: string;
@@ -282,6 +249,24 @@ export const TAB_TOOLS: Record<LiveToolTab, readonly TabTool[]> = {
   ],
 };
 
+/** A left-menu section: one of Live's section tabs, moved to the rail (owner, 2027-01-01 night). */
+export type NavSectionId = Exclude<LiveToolTab, 'now'>;
+
+export type NavSection = { id: NavSectionId; labelKey: string; icon: IconComponent };
+
+/** The sections, in the order their tabs had; the icons are the tabs' own. */
+export const NAV_SECTIONS: readonly NavSection[] = [
+  { id: 'paid', labelKey: 'navTabPaid', icon: Megaphone },
+  { id: 'organic', labelKey: 'navTabOrganic', icon: Sprout },
+  { id: 'creative', labelKey: 'navTabCreative', icon: Images },
+  { id: 'execute', labelKey: 'navTabExecute', icon: CirclePlay },
+];
+
+/** Tools no section lists (Metas): ⌘K and Ahora's «Herramientas» carry them. */
+export const UNSECTIONED_TOOLS: readonly ToolId[] = (Object.keys(TOOLS) as ToolId[]).filter(
+  (id) => !NAV_SECTIONS.some((section) => TAB_TOOLS[section.id].some((tool) => tool.id === id)),
+);
+
 /** What decides a tool's state for the active brand and the person reading. */
 export type ToolAccess = {
   /** Products the brand lacks (`lockedProducts`); empty while billing is not live. */
@@ -315,23 +300,21 @@ export function shownTools(ids: readonly ToolId[], access: ToolAccess): ShownToo
   return shown;
 }
 
-export type ShownGroup = Omit<NavGroup, 'sections'> & {
-  sections: { labelKey: string | null; tools: ShownTool[] }[];
-  /** Tools drawn in the group, grey ones included. */
+export type ShownSection = NavSection & {
+  tools: ShownTool[];
+  /** Tools drawn in the section, grey ones included. */
   count: number;
 };
 
-/** The menu's groups as the brand sees them: hidden tools dropped, then empty sections and groups. */
-export function shownGroups(access: ToolAccess): ShownGroup[] {
-  const groups: ShownGroup[] = [];
-  for (const group of NAV_GROUPS) {
-    const sections = group.sections
-      .map((section) => ({ labelKey: section.labelKey, tools: shownTools(section.tools, access) }))
-      .filter((section) => section.tools.length > 0);
-    const count = sections.reduce((sum, section) => sum + section.tools.length, 0);
-    if (count > 0) groups.push({ ...group, sections, count });
-  }
-  return groups;
+/** The menu's sections as the brand sees them, hidden tools dropped (M6 a). */
+export function shownSections(access: ToolAccess): ShownSection[] {
+  return NAV_SECTIONS.map((section) => {
+    const tools = shownTools(
+      TAB_TOOLS[section.id].map((tool) => tool.id),
+      access,
+    );
+    return { ...section, tools, count: tools.length };
+  });
 }
 
 /** A default tab's tools as the brand sees them; Automatizaciones drops out where it is grey. */
@@ -367,18 +350,22 @@ export function isToolActive(tool: Tool, pathname: string, params: SearchParamsL
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
-/** The group holding the page the person is on, so its rail entry reads as current. */
-export function activeGroupOf(
-  groups: readonly ShownGroup[],
+/**
+ * The section holding the page the person is on, so its rail entry reads as current. A tool two
+ * sections list (Optimizador) lights the one it was opened from, when that is known, else the
+ * first that lists it.
+ */
+export function activeSectionOf(
+  sections: readonly ShownSection[],
   pathname: string,
   params: SearchParamsLike,
-): NavGroupId | null {
-  for (const group of groups) {
-    for (const section of group.sections) {
-      if (section.tools.some((tool) => isToolActive(tool, pathname, params))) return group.id;
-    }
-  }
-  return null;
+  openedFrom: NavSectionId | null = null,
+): NavSectionId | null {
+  const holding = sections.filter((section) =>
+    section.tools.some((tool) => isToolActive(tool, pathname, params)),
+  );
+  if (holding.length === 0) return null;
+  return holding.find((section) => section.id === openedFrom)?.id ?? holding[0]?.id ?? null;
 }
 
 /** Whether a settings row is the page the person is on; «Todos los ajustes» only on /settings itself. */
