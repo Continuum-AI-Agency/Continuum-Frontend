@@ -151,7 +151,7 @@
   "reportingCampaignDataUnavailable": "Unable to retrieve campaign data. The ad account may not be properly connected or campaigns may not exist.",
   "reportingCampaignsServerError": "Server error occurred while fetching campaigns. Please try again later.",
   "reportingAuthFailed": "Authentication failed. Please reconfigure your ad account connection.",
-  "reportingCampaignsFetchFailed": "Failed to fetch campaigns: {status} {statusText}",
+  "reportingCampaignsFetchFailed": "Failed to fetch campaigns (error {status}).",
   "reportingCampaignsLoadFailed": "Failed to load campaigns",
   "reportingReconnect": "This {platform} account needs to be reconnected. Please contact support or reconfigure your integration.",
   "reportingMetricsFetchFailed": "Failed to fetch metrics",

@@ -466,10 +466,7 @@ export function PaidMediaReportingWidget({
             );
           } else {
             throw new LocalizedUiError(
-              uiText('reportingCampaignsFetchFailed', {
-                status: response.status,
-                statusText: response.statusText,
-              }),
+              uiText('reportingCampaignsFetchFailed', { status: response.status }),
             );
           }
         }

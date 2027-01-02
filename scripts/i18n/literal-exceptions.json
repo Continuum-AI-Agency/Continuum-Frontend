@@ -326,30 +326,6 @@
   {
     "file": "src/components/paid-media/jaina/export/JainaReportDocument.tsx",
     "kind": "text",
-    "text": "Generated",
-    "reason": "Generated report output retains its independent existing report-language behavior; UI locale must not rewrite exported report content."
-  },
-  {
-    "file": "src/components/paid-media/jaina/export/JainaReportDocument.tsx",
-    "kind": "text",
-    "text": "of",
-    "reason": "Generated report output retains its independent existing report-language behavior; UI locale must not rewrite exported report content."
-  },
-  {
-    "file": "src/components/paid-media/jaina/export/JainaReportDocument.tsx",
-    "kind": "text",
-    "text": "modules computed from live data",
-    "reason": "Generated report output retains its independent existing report-language behavior; UI locale must not rewrite exported report content."
-  },
-  {
-    "file": "src/components/paid-media/jaina/export/JainaReportDocument.tsx",
-    "kind": "dynamic text",
-    "text": "· {value} citations",
-    "reason": "Generated report output retains its independent existing report-language behavior; UI locale must not rewrite exported report content."
-  },
-  {
-    "file": "src/components/paid-media/jaina/export/JainaReportDocument.tsx",
-    "kind": "text",
     "text": "Continuum · Jaina",
     "reason": "Generated report output retains its independent existing report-language behavior; UI locale must not rewrite exported report content."
   },
@@ -442,12 +418,6 @@
     "kind": "dynamic text",
     "text": "@commenter",
     "reason": "Invariant sample Instagram handle identifying the simulated commenter in a rule preview; it is an account identifier, not an instruction or field label."
-  },
-  {
-    "file": "src/components/paid-media/jaina/export/JainaReportDocument.tsx",
-    "kind": "dynamic text",
-    "text": "Performance Report",
-    "reason": "Legacy exported report title fallback belongs to the independent report output; preserve existing export bytes and supplied report title when UI locale changes."
   },
   {
     "file": "src/CampaignCanvas/components/inspector/NodeSections.tsx",

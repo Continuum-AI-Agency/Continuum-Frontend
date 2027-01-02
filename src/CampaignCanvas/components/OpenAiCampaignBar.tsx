@@ -352,8 +352,11 @@ export function OpenAiCampaignBar({ brandId, adAccountId }: OpenAiCampaignBarPro
                       : 'rounded-md border px-2 py-1.5'
                   }
                 >
-                  {describeOpenAiPublishStep(step, (kind, values) =>
-                    uiText('openai_publish_step', { ...values, kind: kind.replaceAll('-', '_') }),
+                  {describeOpenAiPublishStep(
+                    step,
+                    (kind, values) =>
+                      uiText('openai_publish_step', { ...values, kind: kind.replaceAll('-', '_') }),
+                    (field) => uiText('openAiChangedField', { field: field.replaceAll(' ', '_') }),
                   )}
                 </li>
               ))}

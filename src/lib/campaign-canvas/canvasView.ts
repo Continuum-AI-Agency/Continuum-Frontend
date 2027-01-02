@@ -6,6 +6,10 @@
 // is remembered PER TASK, so preferring the Mapa for proposals never changes what opens when
 // they edit by hand. A phone always reads: the Mapa needs room it does not have.
 
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
+
 export type CanvasView = 'mapa' | 'lectura';
 
 /** Why the pane is showing what it shows. */
@@ -94,12 +98,15 @@ export const canvasViewHintOf = (params: {
   context: CanvasViewContext;
   decision: CanvasViewDecision;
   dismissed: boolean;
+  uiTranslate?: ScaleCopy;
 }): string | null =>
   !params.dismissed &&
   params.decision.source === 'auto' &&
   params.context === 'proposed' &&
   params.decision.view === 'lectura'
-    ? PROPOSED_READ_HINT
+    ? params.uiTranslate
+      ? params.uiTranslate('canvasViewProposedReadHint')
+      : PROPOSED_READ_HINT
     : null;
 
 export const readCanvasViewHintDismissed = (storage: Pick<Storage, 'getItem'> | null): boolean => {

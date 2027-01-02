@@ -202,7 +202,7 @@ export const CampaignCanvas = ({
 
   const handleConnect = useCallback<OnConnect>(
     (connection) => {
-      const reason = connectionBlockReason(connection);
+      const reason = connectionBlockReason(connection, uiText);
       if (reason) {
         toast({ title: uiText('connection_blocked_e312a28'), description: reason });
         return;
@@ -275,7 +275,7 @@ export const CampaignCanvas = ({
       // left stranded when its edge is refused.
       const childRefusal =
         connectStart.handleType === 'source'
-          ? childBlockReason(startNode.id, nodeTypeToCreate)
+          ? childBlockReason(startNode.id, nodeTypeToCreate, uiText)
           : null;
       if (childRefusal) {
         toast({ title: uiText('connection_blocked_e312a28'), description: childRefusal });
@@ -372,9 +372,9 @@ export const CampaignCanvas = ({
   const columnModel = useMemo(
     () =>
       layout === 'columns' && platform !== 'openai'
-        ? columnMapFromCanvasGraph(nodes, edges, marks)
+        ? columnMapFromCanvasGraph(nodes, edges, marks, uiText)
         : null,
-    [edges, layout, marks, nodes, platform],
+    [edges, layout, marks, nodes, platform, uiText],
   );
   const inColumns = columnModel !== null && columnsShowEveryNode(columnModel, nodes);
   // "Fit to screen" in columns fits the WIDTH: the map grows downward, and fitting its height

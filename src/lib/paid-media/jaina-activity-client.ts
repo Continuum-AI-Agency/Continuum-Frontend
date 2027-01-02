@@ -20,7 +20,8 @@
  */
 
 import { type PaidScaffoldPlan, paidScaffoldPlanSchema } from '@continuum/contracts';
-import { loadFailureMessage } from '@/lib/api/loadFailure';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+import { type LoadFailureCause, loadFailureCause, loadFailureMessage } from '@/lib/api/loadFailure';
 import { fetchBrandAuthors } from '@/lib/library/commentAuthors';
 import { displayNameFromEmail } from '@/lib/library/comments';
 import { mediaSchema } from '@/lib/media/supabase-media';
@@ -84,11 +85,57 @@ const asRecord = (value: unknown): Record<string, unknown> =>
     ? (value as Record<string, unknown>)
     : {};
 
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
+
+/**
+ * A read of the canvas that failed. `message` is the English sentence (the log, a caller with no
+ * translator); `kind` and `failure` let the screen say it in the reader's language
+ * (`canvasReadFailureReason`).
+ */
+export class CanvasReadFailure extends Error {
+  constructor(
+    message: string,
+    readonly kind: 'read' | 'unavailable' | 'no_version' | 'changed',
+    readonly failure: unknown = null,
+    readonly scaffoldName: string | null = null,
+  ) {
+    super(message);
+    this.name = 'CanvasReadFailure';
+  }
+}
+
 /** A read that failed, as the screen may say it: "Couldn't load <what> — <why>." PostgREST's
  *  own message (which carried a gateway's HTML body onto the Campaign Canvas) goes to the log. */
 function readFailure(what: string, cause: unknown): Error {
   console.error(`[jaina-activity-client] could not load ${what}`, cause);
-  return new Error(loadFailureMessage(what, cause));
+  return new CanvasReadFailure(loadFailureMessage(what, cause), 'read', cause);
+}
+
+const READ_FAILURE_WHY = {
+  timeout: 'the_server_didn_t_answer_in_time_6d9fda3',
+  offline: 'no_connection_to_the_server_b6b599e',
+  server_error: 'the_service_answered_with_an_error_0727d89',
+  unexpected_shape: 'the_data_came_back_in_an_unexpected_shape_3316716',
+  refused: 'the_request_was_refused_c436166',
+} as const satisfies Record<Exclude<LoadFailureCause, 'unknown'>, string>;
+
+/**
+ * Why a canvas read failed, in the reader's language, to follow the screen's own "Couldn't
+ * load …" — '' when nothing more can be said. Null for an error that is not a canvas read's,
+ * so the caller words it its usual way.
+ */
+export function canvasReadFailureReason(error: unknown, uiTranslate: ScaleCopy): string | null {
+  if (!(error instanceof CanvasReadFailure)) return null;
+  if (error.kind === 'unavailable') return uiTranslate('canvasReadUnavailable');
+  if (error.kind === 'changed') return uiTranslate('canvasReadChanged');
+  if (error.kind === 'no_version') {
+    return uiTranslate('canvasReadNoVersion', { name: error.scaffoldName ?? '' });
+  }
+  const cause = loadFailureCause(error.failure);
+  if (cause === 'unknown') return '';
+  const why = uiTranslate(READ_FAILURE_WHY[cause]);
+  // The catalog's clause runs on after a dash; here it starts a sentence of its own.
+  return why.charAt(0).toLocaleUpperCase() + why.slice(1);
 }
 
 /* -- scaffolds ------------------------------------------------------------------ */
@@ -483,7 +530,9 @@ export async function fetchCanvasScaffoldRead(params: {
       .is('archived_at', null)
       .maybeSingle();
     if (error) throw readFailure('the proposal', error);
-    if (!data) throw new Error('That scaffold is unavailable for this brand.');
+    if (!data) {
+      throw new CanvasReadFailure('That scaffold is unavailable for this brand.', 'unavailable');
+    }
     const raw = data as unknown as Record<string, unknown>;
     return {
       id: String(raw.id),
@@ -510,8 +559,11 @@ export async function fetchCanvasScaffoldRead(params: {
     ? versions.find((entry) => entry.id === scaffold.currentVersionId)
     : versions[0];
   if (!version)
-    throw new Error(
+    throw new CanvasReadFailure(
       `"${scaffold.name}" has no current version to load. Retry after the proposal finishes.`,
+      'no_version',
+      null,
+      scaffold.name,
     );
 
   const [tree, gates, audiences, detail] = await Promise.all([
@@ -530,8 +582,9 @@ export async function fetchCanvasScaffoldRead(params: {
     refreshed.currentVersionId !== scaffold.currentVersionId ||
     refreshed.adAccountId !== scaffold.adAccountId
   ) {
-    throw new Error(
+    throw new CanvasReadFailure(
       'The proposal changed while loading. Select it again to load the current version.',
+      'changed',
     );
   }
   return {

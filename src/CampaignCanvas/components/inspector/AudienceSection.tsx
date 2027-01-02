@@ -25,6 +25,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { audienceDataFromGroup } from '@/lib/campaign-canvas/hydrate';
 import {
   type AudienceGroupRead,
+  canvasReadFailureReason,
   fetchPublishedAudienceGroups,
 } from '@/lib/paid-media/jaina-activity-client';
 import { usePersonEdit } from '../../hooks/usePersonEdit';
@@ -76,6 +77,7 @@ type PublishedGroups =
 
 function usePublishedGroups(brandId: string, enabled: boolean): PublishedGroups {
   const formatUiError = useUiErrorMessage();
+  const uiText = useTranslations('scale');
   const [result, setResult] = useState<
     Exclude<PublishedGroups, { state: 'error' }> | { state: 'error'; cause: unknown }
   >({ state: 'loading' });
@@ -100,9 +102,16 @@ function usePublishedGroups(brandId: string, enabled: boolean): PublishedGroups 
     };
   }, [brandId, enabled]);
 
-  return result.state === 'error'
-    ? { state: 'error', message: formatUiError(result.cause) }
-    : result;
+  if (result.state !== 'error') return result;
+  // A failed canvas read is worded by the catalog; its English message is for the log.
+  const reason = canvasReadFailureReason(result.cause, uiText);
+  return {
+    state: 'error',
+    message:
+      reason === null
+        ? formatUiError(result.cause)
+        : uiText('canvasAudienceGroupsLoadFailed', { reason }).trim(),
+  };
 }
 
 function GroupSummary({ data }: { data: AudienceData }) {

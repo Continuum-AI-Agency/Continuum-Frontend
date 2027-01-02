@@ -22,6 +22,7 @@ import {
   type LecturaAdSet,
   type LecturaCampaign,
   type LecturaChange,
+  type LecturaCopy,
   type LecturaMark,
   type LecturaRow,
   lecturaMoney,
@@ -101,6 +102,7 @@ const liveStatusOf = (
 export const liveChangeVersionsOf = (
   messages: readonly VersionThreadMessage[],
   campaignId: string,
+  uiTranslate?: LecturaCopy,
 ): VersionLine => {
   const versions: CampaignVersion[] = [];
   for (const message of messages) {
@@ -117,7 +119,7 @@ export const liveChangeVersionsOf = (
       id: last.partId,
       number,
       label: `v${number}`,
-      model: campaignViewFromLiveChange(merged),
+      model: campaignViewFromLiveChange(merged, uiTranslate),
       status: liveStatusOf(messages, previews),
     });
   }
@@ -145,6 +147,7 @@ const scaffoldStatusOf = (
 export const scaffoldVersionsOf = (
   messages: readonly VersionThreadMessage[],
   parentScaffoldId: string,
+  uiTranslate?: LecturaCopy,
 ): VersionLine => {
   const byVersionId = new Map<string, CampaignStructurePayload[]>();
   for (const message of messages) {
@@ -164,7 +167,7 @@ export const scaffoldVersionsOf = (
         id: structure.scaffoldId,
         number: structure.version,
         label: `v${structure.version}`,
-        model: campaignViewFromStructure(structure),
+        model: campaignViewFromStructure(structure, uiTranslate),
         status: scaffoldStatusOf(messages, structure.scaffoldId),
       }),
     );
@@ -216,24 +219,36 @@ const stateOf = (
   };
 };
 
-const campaignState = (campaign: LecturaCampaign, currency: string | null) =>
+/** A compared field's label: the catalog's word when there is a translator, else English. */
+const fieldLabel = (field: string, english: string, uiTranslate?: LecturaCopy): string =>
+  uiTranslate ? uiTranslate('lecturaFieldLabel', { field, label: english }) : english;
+
+const campaignState = (
+  campaign: LecturaCampaign,
+  currency: string | null,
+  uiTranslate?: LecturaCopy,
+) =>
   stateOf(campaign, [
-    ['daily_budget', 'Daily budget', lecturaMoney(campaign.budgetMinor, currency)],
+    [
+      'daily_budget',
+      fieldLabel('daily_budget', 'Daily budget', uiTranslate),
+      lecturaMoney(campaign.budgetMinor, currency),
+    ],
   ]);
 
 // Own marks only: an ad set that stops because its campaign does is the campaign's change.
-const adSetState = (adSet: LecturaAdSet, currency: string | null) =>
+const adSetState = (adSet: LecturaAdSet, currency: string | null, uiTranslate?: LecturaCopy) =>
   stateOf(adSet, [
     // A paused ad set keeps its budget; the pause is its own row (Status), not "$0".
     [
       'daily_budget',
-      'Daily budget',
+      fieldLabel('daily_budget', 'Daily budget', uiTranslate),
       lecturaMoney(
         adSet.mark === 'paused' ? adSet.budgetMinor : (adSet.budgetAfter ?? adSet.budgetMinor),
         currency,
       ),
     ],
-    ['audience', 'Audience', adSet.audience],
+    ['audience', fieldLabel('audience', 'Audience', uiTranslate), adSet.audience],
   ]);
 
 const adState = (ad: LecturaAd) => stateOf(ad, []);
@@ -242,10 +257,17 @@ const adState = (ad: LecturaAd) => stateOf(ad, []);
 const diffStates = (
   before: NodeState,
   after: NodeState,
+  uiTranslate?: LecturaCopy,
 ): { mark: LecturaMark; rows: LecturaRow[] } => {
   const rows: LecturaRow[] = [];
+  const none = uiTranslate ? uiTranslate('none_140bedb') : 'none';
   if (before.name !== after.name) {
-    rows.push({ field: 'name', label: 'Name', before: before.name, after: after.name });
+    rows.push({
+      field: 'name',
+      label: fieldLabel('name', 'Name', uiTranslate),
+      before: before.name,
+      after: after.name,
+    });
   }
   const fields = new Set([...before.facts.keys(), ...after.facts.keys()]);
   for (const field of fields) {
@@ -255,17 +277,19 @@ const diffStates = (
     rows.push({
       field,
       label: now?.label ?? was?.label ?? field,
-      before: was?.text ?? 'none',
-      after: now?.text ?? 'none',
+      before: was?.text ?? none,
+      after: now?.text ?? none,
     });
   }
   if (before.paused !== after.paused) {
+    const pauses = uiTranslate ? uiTranslate('pauses_395dbf5') : 'Pauses';
+    const keepsRunning = uiTranslate ? uiTranslate('versionsKeepsRunning') : 'Keeps running';
     // Not `status`: the views hide a status row behind the mark, and this one IS the change.
     rows.push({
       field: 'stops',
-      label: 'Status',
-      before: before.paused ? 'Pauses' : 'Keeps running',
-      after: after.paused ? 'Pauses' : 'Keeps running',
+      label: fieldLabel('stops', 'Status', uiTranslate),
+      before: before.paused ? pauses : keepsRunning,
+      after: after.paused ? pauses : keepsRunning,
     });
   }
   if (after.paused && !before.paused) return { mark: 'paused', rows };
@@ -309,6 +333,7 @@ const addedNode = <T extends { mark: LecturaMark; rows: LecturaRow[] }>(node: T)
 export const compareVersions = (
   previous: CampaignViewModel,
   next: CampaignViewModel,
+  uiTranslate?: LecturaCopy,
 ): VersionComparison => {
   const labels = platformLabelsOf(next.platform);
   const currency = next.currency ?? previous.currency;
@@ -332,11 +357,20 @@ export const compareVersions = (
       const beforeAds = new Map(was.ads.map((ad) => [ad.id, ad]));
       const ads = adSet.ads.map((ad) => {
         const wasAd = beforeAds.get(ad.id);
-        return wasAd ? marked(ad, diffStates(adState(wasAd), adState(ad))) : addedNode(ad);
+        return wasAd
+          ? marked(ad, diffStates(adState(wasAd), adState(ad), uiTranslate))
+          : addedNode(ad);
       });
       const keptAds = new Set(adSet.ads.map((ad) => ad.id));
       return {
-        ...marked(adSet, diffStates(adSetState(was, currency), adSetState(adSet, currency))),
+        ...marked(
+          adSet,
+          diffStates(
+            adSetState(was, currency, uiTranslate),
+            adSetState(adSet, currency, uiTranslate),
+            uiTranslate,
+          ),
+        ),
         stopsWithParent: false,
         ads: [...ads, ...was.ads.filter((ad) => !keptAds.has(ad.id)).map(removedAd)],
       };
@@ -345,7 +379,11 @@ export const compareVersions = (
     return {
       ...marked(
         campaign,
-        diffStates(campaignState(before, currency), campaignState(campaign, currency)),
+        diffStates(
+          campaignState(before, currency, uiTranslate),
+          campaignState(campaign, currency, uiTranslate),
+          uiTranslate,
+        ),
       ),
       adSets: [
         ...adSets,
@@ -372,7 +410,7 @@ export const compareVersions = (
     counts[change.mark] += 1;
     changes.push({
       ...change,
-      title: changeTitle(labels, change.level, change.mark, change.rows),
+      title: changeTitle(labels, change.level, change.mark, change.rows, uiTranslate),
       basis: null,
     });
   };
@@ -469,6 +507,7 @@ export const versionViewOf = (
   line: VersionLine,
   selectedId: string | null,
   compare: boolean,
+  uiTranslate?: LecturaCopy,
 ): VersionView | null => {
   const index = Math.max(
     0,
@@ -479,13 +518,26 @@ export const versionViewOf = (
   const version = line.versions[index];
   if (!version) return null;
   const previous = index > 0 ? (line.versions[index - 1] ?? null) : null;
-  const comparison = compare && previous ? compareVersions(previous.model, version.model) : null;
+  const comparison =
+    compare && previous ? compareVersions(previous.model, version.model, uiTranslate) : null;
   return { version, previous, model: comparison?.model ?? version.model, comparison };
 };
 
 /** "1 removed · 2 changed" — what Compare found, strongest first. */
-export const comparisonSummaryOf = (comparison: VersionComparison): string => {
+export const comparisonSummaryOf = (
+  comparison: VersionComparison,
+  uiTranslate?: LecturaCopy,
+): string => {
   const { removed, paused, changed, added } = comparison.counts;
+  if (uiTranslate) {
+    const worded = [
+      removed > 0 ? uiTranslate('versionsRemovedCount', { count: removed }) : null,
+      paused > 0 ? uiTranslate('versionsPausedCount', { count: paused }) : null,
+      changed > 0 ? uiTranslate('versionsChangedCount', { count: changed }) : null,
+      added > 0 ? uiTranslate('versionsAddedCount', { count: added }) : null,
+    ].filter((part): part is string => part !== null);
+    return worded.length > 0 ? worded.join(' · ') : uiTranslate('versionsSameAsBefore');
+  }
   const parts = [
     removed > 0 ? `${removed} removed` : null,
     paused > 0 ? `${paused} paused` : null,
@@ -496,7 +548,7 @@ export const comparisonSummaryOf = (comparison: VersionComparison): string => {
 };
 
 /** "Applied in Meta", in the platform's own name. */
-export const appliedLabelOf = (model: CampaignViewModel): string => {
-  const chip = platformLabelsOf(model.platform).chip;
-  return `Applied in ${chip.split(' ')[0]}`;
+export const appliedLabelOf = (model: CampaignViewModel, uiTranslate?: LecturaCopy): string => {
+  const platform = platformLabelsOf(model.platform).chip.split(' ')[0] ?? '';
+  return uiTranslate ? uiTranslate('versionsAppliedIn', { platform }) : `Applied in ${platform}`;
 };

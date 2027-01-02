@@ -46,7 +46,7 @@ export function LiveChangeCompanion({
 }) {
   const uiText = useTranslations('scale');
   const { view, setView, isPhone, hint, dismissHint } = useCanvasView('proposed');
-  const model = React.useMemo(() => lecturaFromLiveChange(preview), [preview]);
+  const model = React.useMemo(() => lecturaFromLiveChange(preview, uiText), [preview, uiText]);
   const versionLine = useVersionLine(versions, preview.partId);
   const shown = versionLine.active ? versionLine.view : null;
   return (

@@ -50,7 +50,7 @@ export function LiveChangeCanvas({
   showHeader?: boolean;
 }) {
   const uiText = useTranslations('scale');
-  const model = React.useMemo(() => columnMapFromLiveChange(preview), [preview]);
+  const model = React.useMemo(() => columnMapFromLiveChange(preview, uiText), [preview, uiText]);
   return (
     <div
       className="flex h-full min-h-0 flex-col bg-background [background-image:radial-gradient(color-mix(in_srgb,var(--primary)_12%,transparent)_1px,transparent_1px)] [background-size:16px_16px]"
@@ -72,7 +72,7 @@ export function LiveChangeCanvas({
             testIdPrefix="live-change-node-"
             header={
               <span className="flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
-                <span className="font-semibold">{liveChangeSummaryOf(preview)}</span>
+                <span className="font-semibold">{liveChangeSummaryOf(preview, uiText)}</span>
                 {preview.truncated ? (
                   <span className="text-muted-foreground">
                     {uiText('large_campaign_only_the_first_items_are_shown_1f1bda5')}
