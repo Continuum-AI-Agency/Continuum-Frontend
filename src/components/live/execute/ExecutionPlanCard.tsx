@@ -53,6 +53,7 @@ import {
   UserRound,
   X,
 } from '@/components/icons';
+import { useHydrated } from '@/hooks/useHydrated';
 import { useLiveContext } from '../shell/LiveContext';
 import { useExecution } from './api';
 import { cardCopyFor, cardDateOf, cardTimeOf } from './cardCopy';
@@ -136,6 +137,10 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
   const language = executionLanguageOf(execution);
   const words = cardCopyFor(language);
   const copy = executeCopyFor(language);
+  // Clock times are the reader's, drawn once hydrated: the server draws in its own time zone, and a
+  // time that differs from the browser's makes React throw the server's tree away (readerClock.ts).
+  const hydrated = useHydrated();
+  const clockOf = (iso: string) => (hydrated ? cardTimeOf(iso, language) : null);
   const platform = executionPlatformOf(execution);
   const where = platform ? PLATFORM_NAME[platform] : null;
   const label = executionCardLabel(state, { language, platform, owner: ownerOf(execution) });
@@ -491,9 +496,7 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
               <UserRound aria-hidden="true" className="size-[12px]" />
               {words.approvedBy(
                 approver,
-                execution.approval.approvedAt
-                  ? cardTimeOf(execution.approval.approvedAt, language)
-                  : null,
+                execution.approval.approvedAt ? clockOf(execution.approval.approvedAt) : null,
                 approverRole,
               )}
             </span>
@@ -511,8 +514,8 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           <span className="inline-flex items-center gap-[5px]" data-testid="execution-plan-confirmed">
             <Eye aria-hidden="true" className="size-[13px]" />
             {where
-              ? words.readBackOn(where, cardTimeOf(verified?.at ?? execution.updatedAt, language))
-              : words.readBack(cardTimeOf(verified?.at ?? execution.updatedAt, language))}
+              ? words.readBackOn(where, clockOf(verified?.at ?? execution.updatedAt))
+              : words.readBack(clockOf(verified?.at ?? execution.updatedAt))}
           </span>
           {!credits.unmetered && credits.total > 0 ? (
             <span className="inline-flex items-center gap-[4px]" data-testid="execution-plan-charged">

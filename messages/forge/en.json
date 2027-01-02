@@ -2630,6 +2630,7 @@
   "renderSkippedRows": "{count, plural, one {# selected row can’t render and is skipped} other {# selected rows can’t render and are skipped}}",
   "previewUnavailable": "Preview unavailable",
   "webPreviewLoadFailed": "The preview could not be loaded.",
+  "webPreviewLoadFailedStatus": "The preview could not be loaded ({status}).",
   "webPreviewResizeFailed": "Could not resize the preview.",
   "webPreviewUpdateFailed": "Could not update the preview.",
   "webPreviewSeekFailed": "Preview seek failed.",

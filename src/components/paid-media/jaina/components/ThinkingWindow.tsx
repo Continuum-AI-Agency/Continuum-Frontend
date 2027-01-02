@@ -364,7 +364,7 @@ export function ThinkingWindow({
   );
 
   const doneLabel = React.useMemo(
-    () => formatThoughtDuration(reasoning, uiText) ?? uiText('reasoning_d8211e2'),
+    () => formatThoughtDuration(reasoning, uiText) ?? uiText('reasoningTrace'),
     [reasoning, uiText],
   );
 

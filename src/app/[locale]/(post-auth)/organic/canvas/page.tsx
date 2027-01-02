@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 import { ProductGate } from '@/components/billing/ProductGate';
 import { resolveInitialCanvasRoomId } from '@/lib/ai-studio/canvas-room.server.ts';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
@@ -9,9 +10,10 @@ import { OrganicCanvasWindow } from './OrganicCanvasWindow';
 // standalone entry anyone can bookmark. It shares the one-writer lease with the studio, so
 // opening it moves the canvas here (after a confirmed save) instead of copying it.
 
-export const metadata: Metadata = {
-  title: 'Canvas | Organic | Continuum AI',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const uiText = await getTranslations('organic');
+  return { title: uiText('organicCanvasMetadataTitle') };
+}
 
 type OrganicCanvasPageProps = {
   searchParams: Promise<{ roomId?: string; detached?: string }>;

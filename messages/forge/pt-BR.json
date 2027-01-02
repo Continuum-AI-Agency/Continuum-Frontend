@@ -2630,6 +2630,7 @@
   "renderSkippedRows": "{count, plural, one {# linha selecionada não pode ser renderizada e será ignorada} other {# linhas selecionadas não podem ser renderizadas e serão ignoradas}}",
   "previewUnavailable": "Prévia indisponível",
   "webPreviewLoadFailed": "Não foi possível carregar a prévia.",
+  "webPreviewLoadFailedStatus": "Não foi possível carregar a prévia ({status}).",
   "webPreviewResizeFailed": "Não foi possível redimensionar a prévia.",
   "webPreviewUpdateFailed": "Não foi possível atualizar a prévia.",
   "webPreviewSeekFailed": "Não foi possível mover a prévia para esse momento.",

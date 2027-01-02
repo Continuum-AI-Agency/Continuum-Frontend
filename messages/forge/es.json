@@ -2630,6 +2630,7 @@
   "renderSkippedRows": "{count, plural, one {# fila seleccionada no se puede renderizar y se omitirá} other {# filas seleccionadas no se pueden renderizar y se omitirán}}",
   "previewUnavailable": "Vista previa no disponible",
   "webPreviewLoadFailed": "No se pudo cargar la vista previa.",
+  "webPreviewLoadFailedStatus": "No se pudo cargar la vista previa ({status}).",
   "webPreviewResizeFailed": "No se pudo cambiar el tamaño de la vista previa.",
   "webPreviewUpdateFailed": "No se pudo actualizar la vista previa.",
   "webPreviewSeekFailed": "No se pudo mover la vista previa a ese momento.",

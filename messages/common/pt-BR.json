@@ -1,4 +1,9 @@
 {
+  "canvasControls": "Controles da visualização",
+  "canvasZoomIn": "Aproximar",
+  "canvasZoomOut": "Afastar",
+  "canvasFitView": "Ajustar à visualização",
+  "canvasToggleInteractive": "Bloquear ou desbloquear a edição",
   "chatMediaPosition": "{position} de {count}",
   "chatOwnPost": "Sua publicação",
   "chatCompetitorPost": "Publicação da concorrência",

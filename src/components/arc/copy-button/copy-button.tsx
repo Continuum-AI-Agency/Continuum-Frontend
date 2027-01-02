@@ -1,9 +1,10 @@
 'use client';
 
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { motionTokens } from '../lib/motion-tokens';
 import { type CopyFeedbackState, useCopyFeedback } from '../lib/use-copy-feedback';
+import { useSettledReducedMotion } from '../lib/use-settled-reduced-motion';
 import styles from './copy-button.module.css';
 
 export interface CopyButtonProps {
@@ -150,7 +151,7 @@ export function CopyButton({
   ariaLabel = label,
 }: CopyButtonProps) {
   const { state, copy } = useCopyFeedback(1800);
-  const reduced = useReducedMotion() ?? false;
+  const reduced = useSettledReducedMotion();
   const [pulse, setPulse] = useState(0);
   const text = state === 'copied' ? copiedLabel : state === 'error' ? failedLabel : label;
   async function handleCopy() {
