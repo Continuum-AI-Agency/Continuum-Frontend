@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { cleanup } from '@testing-library/react';
 import { InsightDataTable } from '@/components/dashboard/datatable/InsightDataTable';
-import { InsightsList } from '@/components/dashboard/datatable/InsightsList';
 import { render } from '@/i18n/__tests__/render';
 import { Panel } from './Panel';
 
@@ -98,22 +97,6 @@ describe('Panel', () => {
 });
 
 describe('dashboard panes carry no card chrome', () => {
-  it('InsightsList renders rows without a nested bordered box', () => {
-    const { container } = render(
-      <InsightsList
-        title="Insights"
-        items={[
-          { id: '1', text: 'All 1 posts are FEED', severity: 'neutral', label: 'CONTENT' },
-          { id: '2', text: 'Engagement up 0.0%', severity: 'positive', label: 'ENGAGEMENT' },
-        ]}
-      />,
-    );
-
-    expect(chromeOffenders(container)).toEqual([]);
-    // body > ul > li — anything deeper means a wrapper crept back in.
-    expect(depthTo(container, 'li')).toBeLessThanOrEqual(3);
-  });
-
   it('InsightDataTable renders rows without a nested bordered box', () => {
     const { container } = render(
       <InsightDataTable

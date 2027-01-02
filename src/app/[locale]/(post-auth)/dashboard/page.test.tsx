@@ -41,10 +41,6 @@ mock.module('@/lib/live/now.server', () => ({
 mock.module('@/lib/paid-media/paid-media-data.server.ts', () => ({
   fetchAssignedAdAccounts: async () => [],
 }));
-function ClassicHomeStandIn() {
-  return null;
-}
-mock.module('./ClassicHome', () => ({ ClassicHome: ClassicHomeStandIn }));
 function LiveShellStandIn() {
   return null;
 }
@@ -83,7 +79,6 @@ describe('/dashboard', () => {
       const page = await open();
       expect(typeof page).toBe('object');
       const element = page as ReactElement<{ children?: ReactNode }>;
-      expect(element.type).not.toBe(ClassicHomeStandIn);
       expect(element.type).toBe(LiveMessagesStandIn);
       const child = element.props.children as ReactElement;
       expect(child.type).toBe(LiveNotOpen);

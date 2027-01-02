@@ -35,7 +35,6 @@ export type AgencyCopy = {
   connections: (healthy: number, total: number) => string;
   openLive: string;
   liveOff: string;
-  openClassic: string;
   handoffTitle: string;
   handoffDescription: string;
   handoffFrom: string;
@@ -100,7 +99,6 @@ const ES: AgencyCopy = {
   connections: (healthy, total) => `${healthy}/${total} conexiones`,
   openLive: 'Abrir Live',
   liveOff: 'Live no está activo para esta marca',
-  openClassic: 'Abrir Inicio',
   handoffTitle: 'Traspaso de la cuenta',
   handoffDescription:
     'Arma un recorrido en 5 lienzos para quien cubre la cuenta: qué vende, qué funciona, qué está en prueba, qué vigila Scout y qué no tocar.',
@@ -199,7 +197,6 @@ const EN: AgencyCopy = {
   connections: (healthy, total) => `${healthy}/${total} connections`,
   openLive: 'Open Live',
   liveOff: 'Live is not enabled for this brand',
-  openClassic: 'Open Home',
   handoffTitle: 'Account handoff',
   handoffDescription:
     'Builds a 5-canvas tour for whoever covers the account: what it sells, what works, what is being tested, what Scout watches and what not to touch.',

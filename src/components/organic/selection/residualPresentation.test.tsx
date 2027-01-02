@@ -7,7 +7,6 @@ import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { buildSeriesSet } from '@/lib/organic/blendAccounts';
 import type { SnapshotAccountResult } from '@/lib/organic/brandOrganicSnapshot';
 import { summarizeDraftMedia } from '@/lib/organic/draftMediaSummary';
-import { buildOrganicCreativeRows } from '@/lib/organic/organic-creative-rows';
 import commonEn from '../../../../messages/common/en.json';
 import commonEs from '../../../../messages/common/es.json';
 import commonPt from '../../../../messages/common/pt-BR.json';
@@ -190,37 +189,6 @@ for (const [locale, organic, common] of [
           .every((series) => series.label.includes('All selected (Σ)')),
       ).toBe(true);
       expect(accounts).toEqual(before);
-    });
-
-    test('localizes hook insights and empty titles without changing metric precision, ranking or authored captions', () => {
-      const posts = [
-        { id: 'high', caption: 'Untitled post', metrics: { reach: 5000.125, hookRate: 40.4 } },
-        { id: 'low', metrics: { reach: 3000, hookRate: 20 } },
-      ];
-      const before = structuredClone(posts);
-      const legacy = buildOrganicCreativeRows({ posts, metric: 'reach' });
-      const actual = buildOrganicCreativeRows({ posts, metric: 'reach', translate: t, locale });
-      expect(actual.map(({ name: _, insightLine: __, ...rest }) => rest)).toEqual(
-        legacy.map(({ name: _, insightLine: __, ...rest }) => rest),
-      );
-      expect(actual[0].name).toBe('Untitled post');
-      expect(actual[1].name).toBe(t('creativeUntitledPost'));
-      expect(actual[0].insightLine).toContain(
-        new Intl.NumberFormat(intlNumberLocale(locale), {
-          style: 'percent',
-          maximumFractionDigits: 0,
-          useGrouping: false,
-        }).format(0.4),
-      );
-      expect(actual[0].insightLine).toContain(
-        new Intl.NumberFormat(intlNumberLocale(locale), {
-          style: 'percent',
-          maximumFractionDigits: 0,
-          useGrouping: false,
-          signDisplay: 'exceptZero',
-        }).format(Math.round(actual[0].vsAveragePct!) / 100),
-      );
-      expect(posts).toEqual(before);
     });
 
     test('localizes media plurals and blueprint summaries with the same reusable IDs, files and source draft', () => {
