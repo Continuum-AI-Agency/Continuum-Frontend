@@ -73,16 +73,46 @@ export const homeCreativeCostPerResultSchema = z
   });
 
 /**
+ * One rule of the Optimizer's fatigue family (optimization-engine `fatigue.ts`) that fired on a
+ * `fading` ad, with the figures it fired on (owner ML1 b, 2027-01-01):
+ * - ctr (F1): the CTR the week before and this week; fires at a 25% fall.
+ * - frequency (F2): this week's times per person and the engine's cap it reached (3 for an
+ *   audience not known to be remarketing). A frequency of the week before cannot be derived
+ *   (d14 − d7 does not subtract uniques), so it is said against its cap.
+ * - reach (F3): people reached in 7 days and in 14; fires when 14 days found at most 15% more.
+ */
+export const homeCreativeFatigueSignalSchema = z.discriminatedUnion('metric', [
+  z.object({
+    metric: z.literal('ctr'),
+    from: z.number().nonnegative(),
+    to: z.number().nonnegative(),
+  }),
+  z.object({
+    metric: z.literal('frequency'),
+    value: z.number().nonnegative(),
+    cap: z.number().positive(),
+  }),
+  z.object({
+    metric: z.literal('reach'),
+    from: z.number().nonnegative(),
+    to: z.number().nonnegative(),
+  }),
+]);
+export type HomeCreativeFatigueSignal = z.infer<typeof homeCreativeFatigueSignalSchema>;
+
+/**
  * A fading ad's week over week, this week (d7) against the week before (d14 − d7): the CTR and the
  * cost per result in `data.currency` on each side, the figures its `fading` verdict rests on. The
- * tiring-ad alert says the cost move with them, «de $300 a $364» (owner M-c b, 2027-01-01). Only
- * a `fading` ad carries it; a tile stored before it has none.
+ * tiring-ad alert says the cost move with them, «de $300 a $364» (owner M-c b, 2027-01-01), and
+ * names the metrics in `signals` (ML1 b): the fatigue rules that fired, strongest first, two at
+ * most. Only a `fading` ad carries it; a tile stored before it has none, or no `signals`.
  */
 export const homeCreativeFatigueSchema = z.object({
   ctrBefore: z.number().nonnegative(),
   ctrNow: z.number().nonnegative(),
   costBefore: money,
   costNow: money,
+  signals: z.array(homeCreativeFatigueSignalSchema).max(2).optional(),
 });
 export type HomeCreativeFatigue = z.infer<typeof homeCreativeFatigueSchema>;
 
